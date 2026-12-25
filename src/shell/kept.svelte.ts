@@ -1,4 +1,5 @@
 import { given } from './given.svelte.ts';
+import { heart } from './heart.svelte.ts';
 import { mark, most, pack, split, unpack } from './parts.ts';
 
 // Lo que Fitelia guarda en botzcore, con los datos del entorno de la persona y en la máquina que los tiene: viaja con ellos y se ve igual
@@ -15,6 +16,10 @@ const stampOf = (one: Manifest) => `${one.at}-${one.by}-${one.mark}`;
 class Kept {
 	/** Si contesta la máquina que guarda los datos. Sin ella, botzcore no dice que algo falta: contesta como si no lo hubiera. */
 	get near(): boolean {
+		return this.#told || (!!given.kit && !given.kit.machines().length && heart.link === 'open');
+	}
+	/** Si botzcore dice qué máquina es. De un motor que no se ha unido a ninguna cuenta no dice nada, aunque guarde igual: se sabe porque sus bots contestan. */
+	get #told(): boolean {
 		return !!given.kit?.machines().some((one) => one.keeps);
 	}
 	async #manifest(): Promise<Manifest | undefined | 'away'> {

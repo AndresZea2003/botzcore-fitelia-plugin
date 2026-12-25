@@ -3,6 +3,7 @@
 	import { fit } from '../fit/fit.svelte';
 	import { given } from '../shell/given.svelte';
 	import { at, page } from '../shell/route.svelte';
+	import Face from './Face.svelte';
 	import { ways } from './ways';
 
 	// En la pantalla grande, las secciones a un lado, siempre a la vista.
@@ -18,7 +19,9 @@
 
 <aside class="dock" aria-label={given.name}>
 	<h2 class="score">{given.name}</h2>
-	<nav aria-label="Secciones">{#each ways as one (one.href)}{@render way(one.href, one.name, one.icon, one.href === '/equipo' ? many : 0)}{/each}</nav>
+	<nav aria-label="Secciones">{#each ways as one (one.href)}{@render way(one.href, one.name, one.icon, one.href === '/equipo' ? many : 0)}{/each}
+		{#if fit.bots.length}<ul aria-label="Tus bots">{#each fit.bots.slice(0, 6) as one (one.id)}<li><a class="way bot" href={at(`/equipo?con=${one.id}`)}><Face bot={one.id} size={28} /><span class="fill">{one.name}</span></a></li>{/each}</ul>{/if}
+	</nav>
 	{@render way('/perfil', fit.me?.name || 'Perfil', UserRound)}
 </aside>
 
@@ -47,6 +50,17 @@
 		flex: 1;
 		align-content: start;
 		gap: 0.25rem;
+	}
+	ul {
+		display: grid;
+		gap: 0.125rem;
+		margin-top: 0.75rem;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--color-line);
+	}
+	.way.bot {
+		gap: 0.625rem;
+		padding-left: 0.5rem;
 	}
 	.way {
 		display: flex;

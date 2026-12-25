@@ -43,7 +43,7 @@ export type Session = { id: string; routine?: string; name: string; at: number; 
 export type MealKind = 'desayuno' | 'almuerzo' | 'cena' | 'algo';
 export type Part = 'verdura' | 'fruta' | 'proteina' | 'harina';
 /** Lo de un plato que se estima, y siempre se dice que es aproximado. */
-export type Meal = { id: string; at: number; kind: MealKind; text: string; parts: Part[]; kcal?: number; protein?: number; /** De qué alimentos sale la cuenta (foods.ts), y cuántas porciones de cada uno. */ items?: Item[] };
+export type Meal = { id: string; at: number; kind: MealKind; text: string; parts: Part[]; kcal?: number; protein?: number; /** Sin escribir, salen de los alimentos (foods.ts). */ carbs?: number; fat?: number; /** De qué alimentos sale la cuenta (foods.ts), y cuántas porciones de cada uno. */ items?: Item[] };
 export type Item = { food: string; n: number };
 
 /** `goal` es cuánto al día: 1 es de sí o no. `agua` y `sueno` son dos de ellos, con ese id. */
@@ -70,7 +70,7 @@ export type Job = { id: string; bot: string; task: string; /** Cuándo le toca. 
 
 export type Proposal = { id: string; bot: string; at: number; said: string; /** Lo que decidió la persona. */ state?: 'si' | 'no' } & (
 	| { does: 'rutina'; routine: Routine; /** La que cambia; si no, es nueva. */ over?: string }
-	| { does: 'comida'; meal: Pick<Meal, 'kind' | 'text' | 'parts' | 'kcal' | 'protein' | 'items'>; /** La que completa; si no, es nueva. */ over?: string }
+	| { does: 'comida'; meal: Pick<Meal, 'kind' | 'text' | 'parts' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'items'>; /** La que completa; si no, es nueva. */ over?: string }
 	| { does: 'habito'; habit: Omit<Habit, 'id'> }
 	| { does: 'meta'; goal: Pick<Goal, 'text' | 'until'> }
 );
@@ -117,7 +117,7 @@ export const mealKinds: { value: MealKind; label: string }[] = [
 	{ value: 'desayuno', label: 'Desayuno' },
 	{ value: 'almuerzo', label: 'Almuerzo' },
 	{ value: 'cena', label: 'Cena' },
-	{ value: 'algo', label: 'Algo' }
+	{ value: 'algo', label: 'Algo más' }
 ];
 export const parts: { value: Part; label: string }[] = [
 	{ value: 'verdura', label: 'Verdura' },

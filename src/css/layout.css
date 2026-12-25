@@ -29,16 +29,32 @@
 	--accent: var(--color-ink);
 	--on-accent: light-dark(#ffffff, #1f1f23);
 
-	/* El sol: su fondo, el disco, las rayas finas, lo escrito encima y los rayos encendidos y apagados. */
-	--sun: var(--color-card);
-	--sun-deep: light-dark(#f3f3f5, #2d2d32);
+	/* Una de varias, elegida. */
+	--picked: var(--done);
+	--on-picked: var(--on-done);
+
+	/* El sol: su fondo, lo escrito encima y los rayos encendidos y apagados. */
+	--sun: light-dark(#f3f3f5, #2d2d32);
+	--sun-deep: light-dark(#e6e6ea, #38383e);
+	--on-deep: var(--color-ink);
 	--sun-line: light-dark(rgb(31 31 35 / 0.16), rgb(231 231 234 / 0.16));
 	--sun-disc: light-dark(#f3f3f5, #2d2d32);
-	--sun-load: var(--color-ink);
 	--on-sun: var(--color-ink);
 	--on-sun-quiet: light-dark(#585861, #a2a2ac);
 	--ring: light-dark(#1f1f23, #e7e7ea);
 	--ring-rest: light-dark(rgb(31 31 35 / 0.13), rgb(231 231 234 / 0.15));
+	/* La energía del día: el arco por el que sube el sol. Y el fondo de las miniaturas. */
+	--energy: light-dark(#1f1f23, #e7e7ea);
+	--energy-rest: light-dark(#e3e3e7, #3b3b41);
+	--tile: light-dark(#f0f0f2, #2f2f34);
+
+	/* Quien hace los ejercicios. */
+	--fig-skin: light-dark(#a9a9b2, #b4b4bd);
+	--fig-hair: light-dark(#1f1f23, #18181b);
+	--fig-shirt: light-dark(#55555f, #e7e7ea);
+	--fig-shorts: light-dark(#2f2f35, #7f7f8a);
+	--fig-shoes: light-dark(#1f1f23, #e7e7ea);
+	--fig-load: light-dark(#7a7a85, #8e8e98);
 
 	/* Lo hecho, en cualquier parte, y el color de los datos de un gráfico. */
 	--done: light-dark(#1f1f23, #e7e7ea);

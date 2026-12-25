@@ -24,7 +24,7 @@ export type Mark = { routine?: string; meal?: string; /** Dicho en una llamada. 
 const stepShape = '{"ejercicio":"nombre","series":3,"repeticiones":10,"kg":0,"descanso":60} (o "segundos" en vez de "repeticiones")';
 const shapes = (craft: Craft, food: boolean): string[] => [
 	...(craft === 'entreno' ? [`{"hace":"rutina","cambia":"id si cambia una que ya existe","nombre":"…","dias":["lunes"],"ejercicios":[${stepShape}]} (la rutina entera, como quedaría)`] : []),
-	...(craft === 'comida' ? [`{"hace":"comida","completa":"id si completa una anotada","cual":"desayuno|almuerzo|cena|algo","texto":"…","partes":["verdura","proteina","harina","fruta"]${food ? ',"calorias":450,"proteina":25' : ''}}`] : []),
+	...(craft === 'comida' ? [`{"hace":"comida","completa":"id si completa una anotada","cual":"desayuno|almuerzo|cena|algo","texto":"…","partes":["verdura","proteina","harina","fruta"]${food ? ',"calorias":450,"proteina":25,"carbohidratos":50,"grasas":15' : ''}}`] : []),
 	'{"hace":"habito","nombre":"…","cuanto":1,"unidad":"vez","dias":["lunes"]}',
 	'{"hace":"meta","texto":"…","hasta":"AAAA-MM-DD"}'
 ];
@@ -196,8 +196,8 @@ export function offered(said: string, from: { id: string; bot: string; at: numbe
 				const kind = mealKinds.find((it) => it.value === one.cual)?.value ?? over?.kind ?? ('algo' as MealKind);
 				const has = Array.isArray(one.partes) ? parts.filter((it) => (one.partes as unknown[]).some((name) => typeof name === 'string' && plain(name) === it.value)).map((it): Part => it.value) : (over?.parts ?? []);
 				const counts = data.shows.food && canCount(data.me);
-				const [kcal, protein] = counts ? [number(one.calorias), number(one.proteina)] : [];
-				if (text && !unsafe(text)) out.push({ ...base, does: 'comida', meal: { kind, text, parts: has, ...(kcal && { kcal: Math.round(clamp(kcal, [0, 3000]) / 10) * 10 }), ...(protein && { protein: Math.round(clamp(protein, [0, 200])) }) }, ...(over && { over: over.id }) });
+				const [kcal, protein, carbs, fat] = counts ? [number(one.calorias), number(one.proteina), number(one.carbohidratos), number(one.grasas)] : [];
+				if (text && !unsafe(text)) out.push({ ...base, does: 'comida', meal: { kind, text, parts: has, ...(kcal && { kcal: Math.round(clamp(kcal, [0, 3000]) / 10) * 10 }), ...(protein && { protein: Math.round(clamp(protein, [0, 200])) }), ...(carbs && { carbs: Math.round(clamp(carbs, [0, 400])) }), ...(fat && { fat: Math.round(clamp(fat, [0, 200])) }) }, ...(over && { over: over.id }) });
 			}
 			if (one.hace === 'habito') {
 				const name = words(one.nombre, 50);

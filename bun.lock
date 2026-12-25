@@ -8,7 +8,7 @@
         "@ark-ui/svelte": "^5.25.2",
         "@botzcore/cli": "^0.7.0",
         "@botzcore/ui": "0.36.1",
-        "@fontsource-variable/gabarito": "^5.2.7",
+        "@fontsource-variable/figtree": "^5.3.1",
         "@fontsource-variable/montserrat": "^5.3.1",
         "@lucide/svelte": "^1.88.0",
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
@@ -75,7 +75,7 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.13", "", {}, "sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg=="],
 
-    "@fontsource-variable/gabarito": ["@fontsource-variable/gabarito@5.3.1", "", {}, "sha512-jQLTDOGzJ/45XxKIVjtjzznNn9Q2f5X8LAYkFTrjP0jPd9BYL6RAxTkbLUCQ6r5S0z0Ebmvjqw9654qzN96EHQ=="],
+    "@fontsource-variable/figtree": ["@fontsource-variable/figtree@5.3.1", "", {}, "sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw=="],
 
     "@fontsource-variable/montserrat": ["@fontsource-variable/montserrat@5.3.1", "", {}, "sha512-KlgXE1upHkZ4oVuzjI1RgIvHweICnltgti0Z5UA+Yq9bUuHb/1KL9NSeQlqNWLFNmvyfoeffak00DBmW1XfQRg=="],
 

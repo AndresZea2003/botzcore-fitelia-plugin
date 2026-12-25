@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AccountView, Button, ConfirmButton, Segments, Select, Switch, TextField } from '@botzcore/ui';
+	import { AccountView, Button, ConfirmButton, Modal, Segments, Select, Switch, TextField } from '@botzcore/ui';
 	import { theme } from '@botzcore/ui/look';
 	import Check from '@lucide/svelte/icons/check';
 	import Download from '@lucide/svelte/icons/download';
@@ -7,12 +7,17 @@
 	import { mine } from '../fit/account.svelte';
 	import { weekLetters, weekNames } from '../fit/days';
 	import { fit } from '../fit/fit.svelte';
-	import { aims, levels, places } from '../fit/types';
+	import { active } from '../fit/progress';
+	import { aims, labelOf, levels, places } from '../fit/types';
 	import { given, home, signIn } from '../shell/given.svelte';
+	import license from '../art/LICENCIA.md?raw';
 	import About from '../ui/About.svelte';
+	import { aimArt } from '../ui/pictures';
 	import { looks, wearing } from '../ui/looks.svelte';
 
 	const me = $derived(fit.me!);
+	let credits = $state(false);
+	const lively = $derived(active(fit.data, fit.today));
 	onMount(() => void mine.load());
 	type Mode = 'system' | 'light' | 'dark';
 	let mode = $state<Mode>(theme.chosen() ?? 'system');
@@ -32,7 +37,16 @@
 </script>
 
 <div class="scroll"><div class="page below">
-	<header class="head"><h1 class="page-title">{me.name || 'Tu perfil'}</h1></header>
+	<header class="who">
+		<span class="pic"><img src={aimArt[me.aim]} alt="" /></span>
+		<h1 class="page-title">{me.name || 'Tu perfil'}</h1>
+		<p class="quiet">{labelOf(aims, me.aim)}</p>
+		<dl>
+			<div><dd class="score">{fit.data.sessions.length}</dd><dt>{fit.data.sessions.length === 1 ? 'entreno' : 'entrenos'}</dt></div>
+			<div><dd class="score">{lively}</dd><dt>{lively === 1 ? 'día activo' : 'días activos'} de 30</dt></div>
+			<div><dd class="score">{fit.bots.length}</dd><dt>{fit.bots.length === 1 ? 'bot' : 'bots'} en tu equipo</dt></div>
+		</dl>
+	</header>
 	<div class="pair">
 		<div class="stack">
 			<section class="sheet box form">
@@ -52,7 +66,7 @@
 			<section class="sheet box form">
 				<fieldset><legend class="part-title title">Aspecto</legend>
 					<div class="looks">{#each looks as one (one.value)}{@const { page, sun, line, card, accent } = one.shown}
-						<label><input type="radio" name="tematica" checked={wearing.worn === one.value} onchange={() => (wearing.worn = one.value)} /><span class="shown" aria-hidden="true" style:--p={page} style:--c={sun} style:--l={line} style:--k={card} style:--a={accent}><i class="sun"><b></b></i><i></i><i class="button"></i></span><span class="name">{one.label}{#if wearing.worn === one.value}<Check size={15} strokeWidth={2.5} />{/if}</span></label>
+						<label><input type="radio" name="tematica" checked={wearing.worn === one.value} onchange={() => (wearing.worn = one.value)} /><span class="shown" aria-hidden="true" style:--p={page} style:--c={sun} style:--l={line} style:--k={card} style:--a={accent}><i class="sun"><svg viewBox="0 0 60 34"><path d="M6 30A24 24 0 0 1 54 30" /><circle cx="30" cy="6" r="4.5" /></svg></i><i></i><i class="button"></i></span><span class="name">{one.label}{#if wearing.worn === one.value}<Check size={15} strokeWidth={2.5} />{/if}</span></label>
 					{/each}</div>
 				</fieldset>
 				<Segments bind:value={() => mode, (to) => ((mode = to), theme.wear(to === 'system' ? undefined : to))} options={modes} label="Claro u oscuro" />
@@ -66,12 +80,71 @@
 			<section class="sheet box form">
 				<p class="quiet">Tus datos se guardan en tu botzcore. {given.name} da ideas y cuentas aproximadas: no reemplaza a un médico ni a un nutricionista.</p>
 				<div class="actions"><Button look="bordered" icon={Download} label="Descargar mis datos" onclick={save} /><ConfirmButton label="Borrar todo" asked="¿Borrarlo para siempre?" tone="danger" onconfirm={() => fit.wipe()} /></div>
+				<button type="button" class="quiet credits" onclick={() => (credits = true)}>Dibujos: Fluent Emoji, de Microsoft</button>
 			</section>
 		</div>
 	</div>
 </div></div>
+<Modal open={credits} title="Licencia de los dibujos" width="32rem" onclose={() => (credits = false)}><p class="license">{license.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)').replace(/([^\n])\n(?!\n)/g, '$1 ')}</p></Modal>
 
 <style>
+	.credits {
+		justify-self: start;
+		min-height: 2.75rem;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		cursor: pointer;
+	}
+	.license {
+		font-size: 0.875rem;
+		line-height: 1.375rem;
+		overflow-wrap: anywhere;
+		white-space: pre-line;
+	}
+	.who {
+		display: grid;
+		justify-items: center;
+		margin-bottom: 1.5rem;
+		text-align: center;
+
+		& .pic {
+			display: grid;
+			place-items: center;
+			width: 5.5rem;
+			height: 5.5rem;
+			margin-bottom: 0.75rem;
+			border-radius: 50%;
+			background-color: var(--sun-deep);
+		}
+		& img {
+			width: 3.5rem;
+		}
+		& .quiet {
+			font-size: 1rem;
+		}
+		& dl {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 0.75rem;
+			width: 100%;
+			max-width: 26rem;
+			margin-top: 1.125rem;
+		}
+		& dd {
+			font-size: 1.625rem;
+		}
+		& dt {
+			margin-top: 0.25rem;
+			color: var(--color-muted);
+			font-size: 0.8125rem;
+			line-height: 1.0625rem;
+			text-wrap: balance;
+		}
+		& dl div {
+			display: flex;
+			flex-direction: column;
+		}
+	}
 	.title {
 		margin-bottom: 0.875rem;
 	}
@@ -119,13 +192,17 @@
 			place-items: center;
 			height: 3.25rem;
 			background-color: var(--c);
-			box-shadow: inset 0 0 0 1px var(--l);
 		}
-		& b {
-			width: 1.75rem;
-			height: 1.75rem;
-			border: 4px dotted var(--l);
-			border-radius: 50%;
+		& svg {
+			height: 2.25rem;
+			overflow: visible;
+			fill: var(--l);
+		}
+		& path {
+			fill: none;
+			stroke: var(--l);
+			stroke-width: 5;
+			stroke-linecap: round;
 		}
 		& .button {
 			border-radius: 999px;

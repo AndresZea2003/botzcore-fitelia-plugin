@@ -1,74 +1,88 @@
 /*
- * La temática Sol, la de siempre al entrar: el amarillo manda donde pasa lo importante (el día y el entreno) y en lo que se pulsa; lo
- * demás es claro y despejado, y lo escrito, casi negro. De noche se invierte: fondo oscuro, y el amarillo solo es la luz. Como la otra,
- * solo cambia tokens y unas pocas piezas. Sobre blanco el amarillo solo no se distingue bien: lo que ahí sea raya o letra, y el dato que se mira, va en negro.
+ * La temática Sol, la de siempre al entrar: papel casi blanco y tarjetas blancas, grandes y muy redondas. El amarillo es la energía y lo
+ * que se pulsa; el verde, lo que ya se hizo; lo demás, tinta cálida. La comida se ve. De noche, lo mismo sobre carbón. Como la otra, solo
+ * cambia tokens y unas pocas piezas.
  */
 :host([data-look='sol']) {
-	--font-sans: 'Gabarito Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+	--font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
 
-	--color-page: light-dark(#f1f1ee, #131209);
-	--color-ink: light-dark(#1d1a0e, #f6f2e2);
-	--color-muted: light-dark(#5f5b4b, #b5af98);
-	--color-card: light-dark(#ffffff, #201e14);
-	--color-line: light-dark(rgb(29 26 14 / 0.1), rgb(246 242 226 / 0.12));
-	--color-line-strong: light-dark(rgb(29 26 14 / 0.22), rgb(246 242 226 / 0.25));
+	--color-page: light-dark(#f6f5f2, #121110);
+	--color-ink: light-dark(#211c13, #f7f4ec);
+	--color-muted: light-dark(#69645a, #aea899);
+	--color-card: light-dark(#ffffff, #1f1d1a);
+	--color-line: light-dark(rgb(33 28 19 / 0.08), rgb(247 244 236 / 0.09));
+	--color-line-strong: light-dark(rgb(33 28 19 / 0.17), rgb(247 244 236 / 0.2));
 	--color-problem: light-dark(#b3261e, #ff9b92);
-	--color-good: light-dark(#1d7044, #7dd6a0);
+	--color-good: light-dark(#157a45, #5fd694);
 	--color-warning: light-dark(#8a5a00, #f5c451);
 	--color-acting: light-dark(#5b3fc4, #b9a4ff);
-	--color-link: light-dark(#7a5600, #ffd84d);
+	--color-link: light-dark(#7a5600, #ffd257);
 
 	--sheen: transparent;
 	--vignette: transparent;
-	--scrim: rgb(20 18 8 / 0.5);
-	--radius: 1.5rem;
+	--scrim: rgb(24 20 12 / 0.45);
+	--radius: 1.625rem;
 	--surface: var(--color-card);
 
-	--wall: light-dark(#f6f0d9, #100f08);
-	--doodle: light-dark(rgb(150 110 0 / 0.13), rgb(255 216 77 / 0.07));
-	--theirs: light-dark(#ffffff, #26241a);
-	--ours: light-dark(#ffe07a, #4f420f);
-	--bubble: 1.25rem;
-	--accent: #ffcb14;
-	--on-accent: #1d1a0e;
+	--wall: light-dark(#f6f5f2, #121110);
+	--doodle: light-dark(rgb(120 96 30 / 0.09), rgb(255 222 130 / 0.05));
+	--theirs: light-dark(#ffffff, #262420);
+	--ours: light-dark(#ffe9a6, #4a3c12);
+	--bubble: 1.375rem;
+	--accent: #ffc61a;
+	--on-accent: #211c13;
+	--picked: #ffc61a;
+	--on-picked: #211c13;
 
-	--sun: light-dark(#ffcb14, #2b250d);
-	--sun-deep: light-dark(#f5bd00, #3a320f);
-	--sun-disc: light-dark(#ffde6b, #3d3412);
-	--sun-line: light-dark(rgb(29 26 14 / 0.24), rgb(255 216 77 / 0.3));
-	--sun-load: light-dark(#ffffff, #ffcb14);
-	--on-sun: light-dark(#1d1a0e, #fff6d2);
-	--on-sun-quiet: light-dark(#544600, #d9cb93);
-	--ring: light-dark(#1d1a0e, #ffcb14);
-	--ring-rest: light-dark(rgb(29 26 14 / 0.3), rgb(255 246 210 / 0.26));
+	--sun: light-dark(#fff4cf, #2c2923);
+	--sun-deep: light-dark(#ffeaa9, #3a3528);
+	--on-deep: light-dark(#211c13, #ffd257);
+	--sun-disc: light-dark(#fff4cf, #2c2923);
+	--sun-line: light-dark(rgb(33 28 19 / 0.14), rgb(255 222 130 / 0.2));
+	--on-sun: var(--color-ink);
+	--on-sun-quiet: light-dark(#665a37, #cdbf94);
+	--ring: light-dark(#f2ae00, #ffc61a);
+	--ring-rest: light-dark(rgb(33 28 19 / 0.13), rgb(255 240 200 / 0.18));
+	--energy: #ffc61a;
+	--energy-rest: light-dark(#f0ede4, #34312a);
+	--tile: light-dark(#f8f4e8, #2b2822);
 
-	--done: #ffcb14;
-	--on-done: #1d1a0e;
-	--mark: light-dark(#1d1a0e, #ffcb14);
-	--data: light-dark(#1d1a0e, #ffcb14);
-	--data-soft: light-dark(#ffcb14, #8a7420);
-	--data-rest: light-dark(#e6e4da, #3a3727);
+	--done: light-dark(#178a4e, #46cc85);
+	--on-done: light-dark(#ffffff, #0b2416);
+	--mark: light-dark(#178a4e, #46cc85);
+	--data: light-dark(#178a4e, #46cc85);
+	--data-soft: light-dark(#a6dabd, #2f6e4c);
+	--data-rest: light-dark(#eeebe3, #33302a);
+
+	--fig-skin: light-dark(#c98a5e, #d59a70);
+	--fig-hair: light-dark(#3a2a1c, #15100b);
+	--fig-shirt: #ffc61a;
+	--fig-shorts: light-dark(#2f4a3c, #5d8f76);
+	--fig-shoes: light-dark(#211c13, #f7f4ec);
+	--fig-load: light-dark(#4b463b, #a9a291);
 
 	& .page-title {
 		font-size: 1.875rem;
 		font-weight: 800;
-		letter-spacing: -0.02em;
+		letter-spacing: -0.035em;
 	}
 	& :is(.part-title, .modal-title) {
 		font-size: 1.1875rem;
-		font-weight: 700;
+		font-weight: 750;
+		letter-spacing: -0.02em;
 	}
 	& .score {
 		font-weight: 800;
-		letter-spacing: -0.02em;
+		letter-spacing: -0.035em;
 	}
 	& .sheet {
-		box-shadow: 0 1px 2px light-dark(rgb(29 26 14 / 0.06), transparent);
+		box-shadow:
+			0 1px 2px light-dark(rgb(60 45 10 / 0.05), transparent),
+			0 14px 32px -22px light-dark(rgb(60 45 10 / 0.28), transparent);
 	}
-	/* Sobre el amarillo, lo que se pulsa es lo oscuro. */
-	& :is(section.sun, .play) {
-		--accent: light-dark(#1d1a0e, #ffcb14);
-		--on-accent: light-dark(#ffd84d, #1d1a0e);
+	/* Donde se escribe, cálido como lo demás. */
+	& :is(.settings-input, .select-trigger) {
+		background-color: light-dark(#f8f6f0, #2a2824);
 	}
 	& .settings-button {
 		border-radius: 999px;
@@ -79,35 +93,23 @@
 			font-weight: 700;
 
 			&:hover:not(:disabled) {
-				background-color: color-mix(in oklab, var(--accent) 88%, #000);
+				background-color: color-mix(in oklab, var(--accent) 90%, #000);
 			}
 		}
 	}
 	& .tab-bar {
-		--tab-current: var(--done);
-		--on-tab: var(--on-done);
+		--tab-current: var(--accent);
+		--on-tab: var(--on-accent);
 		--drop-rim: none;
 	}
-	/* El lateral, del mismo amarillo. */
-	& aside.dock {
-		--color-ink: var(--on-sun);
-		--color-muted: var(--on-sun-quiet);
-		--color-line: var(--sun-line);
-		--accent: light-dark(#1d1a0e, #ffcb14);
-		--on-accent: light-dark(#ffd84d, #1d1a0e);
-		background-color: var(--sun);
-		box-shadow: none;
-		color: var(--on-sun);
-
-		& .way.current {
-			background-color: var(--accent);
-			color: var(--on-accent);
-		}
+	& aside.dock .way.current {
+		background-color: var(--accent);
+		color: var(--on-accent);
 	}
 }
 @media (width < 48rem) {
 	:host([data-look='sol']) .page-title {
-		font-size: 2.375rem;
-		line-height: 2.5rem;
+		font-size: 2.125rem;
+		line-height: 2.375rem;
 	}
 }

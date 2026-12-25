@@ -145,7 +145,6 @@
 		}
 	}
 	.figure {
-		--behind: var(--color-card);
 		display: grid;
 		flex: none;
 		place-items: center;
@@ -174,8 +173,6 @@
 		}
 	}
 	.show {
-		--behind: var(--sun);
-		--figure-load: var(--sun-load);
 		height: 11rem;
 		padding: 0.75rem;
 		border-radius: var(--round-md);

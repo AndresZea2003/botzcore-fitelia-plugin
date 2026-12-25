@@ -25,11 +25,13 @@ test('un nombre es de un solo alimento, y los números tienen sentido', () => {
 		}
 		// La proteína da cuatro calorías por gramo: no puede haber más de la que cabe.
 		expect(one.protein * 4).toBeLessThanOrEqual(one.kcal * 1.1 + 5);
+		// Y los tres juntos dan sus calorías, salvo en lo que lleva alcohol.
+		if (one.kcal > 20 && !['cerveza', 'vino'].includes(one.id)) expect(Math.abs(one.protein * 4 + one.carbs * 4 + one.fat * 9 - one.kcal)).toBeLessThanOrEqual(12);
 	}
 });
 test('la suma, y el buscador', () => {
-	expect(countOf([{ food: 'arepa', n: 2 }, { food: 'huevo', n: 1 }])).toEqual({ kcal: 480, protein: 14 });
-	expect(countOf([{ food: 'no-esta', n: 2 }])).toEqual({ kcal: 0, protein: 0 });
+	expect(countOf([{ food: 'arepa', n: 2 }, { food: 'huevo', n: 1 }])).toEqual({ kcal: 480, protein: 14, carbs: 81, fat: 12 });
+	expect(countOf([{ food: 'no-esta', n: 2 }])).toEqual({ kcal: 0, protein: 0, carbs: 0, fat: 0 });
 	expect(foodsNamed('aré')[0].id).toBe('arepa');
 	expect(foodsNamed('zzz')).toEqual([]);
 	expect(foodOf('pan')?.name).toBe('Pan');
@@ -37,7 +39,7 @@ test('la suma, y el buscador', () => {
 test('lo comido en un día dice también lo que no tiene calorías', () => {
 	const at = new Date(2026, 11, 21, 12).getTime();
 	const meals: Meal[] = [{ id: '1', at, kind: 'almuerzo', text: 'a', parts: [], kcal: 480, protein: 28 }, { id: '2', at, kind: 'algo', text: 'b', parts: [] }];
-	expect(eatenOn(meals, '2026-12-21')).toEqual({ day: '2026-12-21', kcal: 480, protein: 28, blind: 1, many: 2 });
+	expect(eatenOn(meals, '2026-12-21')).toEqual({ day: '2026-12-21', kcal: 480, protein: 28, carbs: 0, fat: 0, blind: 1, many: 2 });
 	expect(eatenDays(meals, 3, '2026-12-22').map((one) => one.kcal)).toEqual([0, 480, 0]);
 });
 test('las calorías del día: las suyas si las puso, y nunca por debajo de lo prudente', () => {

@@ -9,6 +9,7 @@
 	import { aims, levels, places, type Aim, type Level, type Me, type Place, type Shows } from '../fit/types';
 	import About from '../ui/About.svelte';
 	import Ring from '../ui/Ring.svelte';
+	import { aimArt, levelArt, placeArt } from '../ui/pictures';
 	import { given } from '../shell/given.svelte';
 
 	// La bienvenida: cuatro pasos cortos, y se sale con un plan para hoy.
@@ -44,11 +45,11 @@
 			<section in:fly={{ x: 24, ...eased(260) }}>
 				<h1 class="page-title">{titles[step]}</h1>
 				{#if step === 0}
-					<div class="picks" style:--across="1" role="radiogroup" aria-label={titles[0]}>{#each aims as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={aim === one.value} onclick={() => (aim = one.value)}>{one.label}</button>{/each}</div>
+					<div class="picks" style:--across="1" role="radiogroup" aria-label={titles[0]}>{#each aims as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={aim === one.value} onclick={() => (aim = one.value)}><img src={aimArt[one.value]} alt="" />{one.label}</button>{/each}</div>
 					<input class="settings-input" bind:value={me.name} maxlength="40" placeholder="Tu nombre, si quieres" aria-label="Tu nombre" autocomplete="off" />
 				{:else if step === 1}
-					<div class="picks" style:--across="3" role="radiogroup" aria-label="Dónde">{#each places as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={place === one.value} onclick={() => (place = one.value)}>{one.label.replace(/^En (el )?/, '').replace(/^./, (it) => it.toUpperCase())}</button>{/each}</div>
-					<div class="picks" style:--across="1" role="radiogroup" aria-label="Cuánto">{#each levels as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={level === one.value} onclick={() => (level = one.value)}>{one.label}</button>{/each}</div>
+					<div class="picks tall" style:--across="3" role="radiogroup" aria-label="Dónde">{#each places as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={place === one.value} onclick={() => (place = one.value)}><img src={placeArt[one.value]} alt="" />{one.label.replace(/^En (el )?/, '').replace(/^./, (it) => it.toUpperCase())}</button>{/each}</div>
+					<div class="picks" style:--across="1" role="radiogroup" aria-label="Cuánto">{#each levels as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={level === one.value} onclick={() => (level = one.value)}><img src={levelArt[one.value]} alt="" />{one.label}</button>{/each}</div>
 				{:else if step === 2}
 					<div class="week">{#each weekLetters as letter, day (day)}<button type="button" class="pick" aria-label={weekNames[day]} aria-pressed={me.days.includes(day)} onclick={() => toggle(day)}>{letter}</button>{/each}</div>
 					<div class="gentle"><Switch bind:checked={me.gentle}>Necesito ir suave</Switch><p class="quiet">Por embarazo, una lesión, una condición médica o mi relación con la comida.</p></div>
@@ -120,6 +121,30 @@
 	:host .welcome h1.page-title {
 		font-size: 1.75rem;
 		line-height: 2rem;
+	}
+	.pick img {
+		width: 2.25rem;
+		height: 2.25rem;
+	}
+	.picks:has(img) .pick {
+		justify-content: flex-start;
+		gap: 0.875rem;
+		min-height: 3.5rem;
+		padding-inline: 1rem;
+		font-size: 1.0625rem;
+		font-weight: 600;
+	}
+	.picks.tall .pick {
+		display: grid;
+		justify-content: center;
+		justify-items: center;
+		gap: 0.375rem;
+		padding: 0.875rem 0.25rem;
+
+		& img {
+			width: 2.75rem;
+			height: 2.75rem;
+		}
 	}
 	.gentle {
 		display: grid;

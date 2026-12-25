@@ -12,6 +12,7 @@
 	import { canCount } from '../fit/sums';
 	import { mealKinds, parts, type Item, type Meal, type MealKind, type Part } from '../fit/types';
 	import { shell } from './shell.svelte';
+	import Dish from './Dish.svelte';
 	import Stepper from './Stepper.svelte';
 
 	// Anotar una comida: se escribe como se dice, y Fitelia reconoce lo que lleva y suma las calorías. Todo se puede corregir.
@@ -62,20 +63,21 @@
 		if (!text.trim()) text = food.name;
 		[seeking, sought, total] = [false, '', undefined];
 	}
-	function keep(meal: Pick<Meal, 'kind' | 'text' | 'parts' | 'kcal' | 'protein' | 'items'>) {
+	function keep(meal: Pick<Meal, 'kind' | 'text' | 'parts' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'items'>) {
 		const day = asked?.day ?? fit.today;
 		// De otro día, a la hora de esa comida; de hoy, ahora.
 		const at = had?.at ?? (day === dayOf() ? Date.now() : noon(day) + { desayuno: -4, almuerzo: 0.5, algo: 4, cena: 7 }[meal.kind] * 3_600_000);
 		fit.keepMeal({ ...meal, at }, had?.id);
 		shell.meal = undefined;
 	}
-	const again = ({ text, parts, kcal, protein, items }: Meal) => keep({ kind, text, parts: [...parts], ...(kcal !== undefined && { kcal }), ...(protein !== undefined && { protein }), ...(items && { items: items.map((one) => ({ ...one })) }) });
+	const again = ({ text, parts, kcal, protein, carbs, fat, items }: Meal) => keep({ kind, text, parts: [...parts], ...(kcal !== undefined && { kcal }), ...(protein !== undefined && { protein }), ...(carbs !== undefined && { carbs }), ...(fat !== undefined && { fat }), ...(items && { items: items.map((one) => ({ ...one })) }) });
 	function save(event: SubmitEvent) {
 		event.preventDefault();
 		if (!text.trim()) return field?.focus();
 		// Con las cuentas ocultas, lo que ya estuviera anotado no se toca.
+		const rest = had && !items.length ? { ...(had.carbs !== undefined && { carbs: had.carbs }), ...(had.fat !== undefined && { fat: had.fat }) } : {};
 		const count = counts ? { ...(kcal !== undefined && { kcal }), ...(items.length && { items: $state.snapshot(items) as Item[] }), ...(items.length ? { protein: sum.protein } : had?.protein !== undefined ? { protein: had.protein } : {}) } : had ? { ...(had.kcal !== undefined && { kcal: had.kcal }), ...(had.protein !== undefined && { protein: had.protein }), ...(had.items && { items: $state.snapshot(had.items) as Item[] }) } : {};
-		keep({ kind, text: text.trim(), parts: [...has], ...count });
+		keep({ kind, text: text.trim(), parts: [...has], ...rest, ...count });
 	}
 </script>
 
@@ -88,7 +90,7 @@
 
 		{#if often.length}
 			<ul class="rows often" aria-label="Lo de siempre">
-				{#each often as one (one.id)}<li><button type="button" class="row" onclick={() => again(one)}><span class="fill cut">{one.text}</span>{#if counts && one.kcal !== undefined}<span class="quiet figures">{said(one.kcal)} kcal</span>{/if}<Plus size={18} strokeWidth={2} /></button></li>{/each}
+				{#each often as one (one.id)}<li><button type="button" class="row" onclick={() => again(one)}><Dish items={one.items} size={40} /><span class="fill cut">{one.text}</span>{#if counts && one.kcal !== undefined}<span class="quiet figures">{said(one.kcal)} kcal</span>{/if}<Plus size={18} strokeWidth={2} /></button></li>{/each}
 			</ul>
 		{/if}
 
@@ -97,7 +99,7 @@
 				{#each items as one, at (one.food)}
 					{@const food = foodOf(one.food)}
 					{#if food}
-						<div class="item">
+						<div class="item"><Dish food={one.food} size={44} />
 							<span class="fill"><strong class="cut">{food.name}</strong><span class="quiet figures">{said(Math.round((food.kcal * one.n) / 5) * 5)} kcal</span></span>
 							<div class="much"><Stepper bind:value={() => one.n, (n) => ((mine.items = true), (total = undefined), n > 0 ? (one.n = n) : items.splice(at, 1))} label="Porciones de {food.name}" unit={unitFor(food.unit, one.n)} step={0.5} max={mostPortions} /></div>
 						</div>
@@ -107,7 +109,7 @@
 					<div class="seek">
 						<!-- svelte-ignore a11y_autofocus -->
 						<input class="settings-input" bind:value={sought} autofocus autocomplete="off" aria-label="Buscar un alimento" placeholder="Arroz, manzana, queso…" onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (found[0]) add(found[0].id); } }} />
-						{#each found as food (food.id)}<button type="button" class="row" onclick={() => add(food.id)}><span class="fill cut">{food.name}</span><span class="quiet figures">{food.unit}, {said(food.kcal)} kcal</span></button>{/each}
+						{#each found as food (food.id)}<button type="button" class="row" onclick={() => add(food.id)}><Dish food={food.id} size={40} /><span class="fill cut">{food.name}</span><span class="quiet figures">{food.unit}, {said(food.kcal)} kcal</span></button>{/each}
 						{#if sought.trim() && !found.length}<p class="quiet">No está en la lista. Escribe abajo el total si lo sabes.</p>{/if}
 					</div>
 				{:else}<Button look="bordered" size="small" icon={Search} label="Añadir alimento" onclick={() => (seeking = true)} />{/if}

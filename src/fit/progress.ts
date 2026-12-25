@@ -1,4 +1,5 @@
 import { dayOf, monday, shift, weekday } from './days.ts';
+import { restOf } from './foods.ts';
 import type { Data, Habit, Mark, Meal, Part, Session, Weigh } from './types.ts';
 
 // Cómo va, contado de lo anotado y nada más. No hay rachas que se rompan: lo que no se hizo no se cuenta ni se señala.
@@ -49,12 +50,13 @@ export function smooth(weights: Weigh[]): Point[] {
 }
 
 export const mealsOn = (meals: Meal[], day: string): Meal[] => meals.filter((one) => dayOf(one.at) === day).sort((a, b) => a.at - b.at);
-export type Eaten = { day: string; kcal: number; protein: number; /** Comidas sin calorías anotadas: la suma se queda corta. */ blind: number; many: number };
+export type Eaten = { day: string; kcal: number; protein: number; carbs: number; fat: number; /** Comidas sin calorías anotadas: la suma se queda corta. */ blind: number; many: number };
 /** Lo comido un día: la suma de lo que tiene calorías, y cuántas comidas no las tienen. */
 export function eatenOn(meals: Meal[], day: string): Eaten {
 	const all = mealsOn(meals, day);
 	const sum = (of: 'kcal' | 'protein') => Math.round(all.reduce((much, one) => much + (one[of] ?? 0), 0));
-	return { day, kcal: sum('kcal'), protein: sum('protein'), blind: all.filter((one) => one.kcal === undefined).length, many: all.length };
+	const rest = all.map(restOf);
+	return { day, kcal: sum('kcal'), protein: sum('protein'), carbs: Math.round(rest.reduce((much, one) => much + one.carbs, 0)), fat: Math.round(rest.reduce((much, one) => much + one.fat, 0)), blind: all.filter((one) => one.kcal === undefined).length, many: all.length };
 }
 /** Lo comido los últimos días, del más viejo a hoy. */
 export const eatenDays = (meals: Meal[], many = 14, today = dayOf()): Eaten[] => Array.from({ length: many }, (_, at) => eatenOn(meals, shift(today, at - many + 1)));

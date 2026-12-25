@@ -1,17 +1,35 @@
 import { plain } from '../ui/plain.ts';
-import type { Item, Part } from './types.ts';
+import type { Item, Meal, Part } from './types.ts';
 
-// Alimentos corrientes con sus calorías y su proteína por porción, para llevar la cuenta sin bot y sin conexión. Son valores aproximados y
+// Alimentos corrientes con sus calorías, su proteína, sus carbohidratos y sus grasas por porción, para llevar la cuenta sin bot y sin conexión. Son valores aproximados y
 // redondeados de una porción casera: sirven para hacerse una idea, no para pesar gramos, y así se dice en la app. La persona cambia el
 // total si sabe el de verdad.
 
-export type Food = { id: string; name: string; unit: string; kcal: number; protein: number; parts: Part[]; also: string[] };
+export type Food = { id: string; name: string; unit: string; kcal: number; protein: number; carbs: number; fat: number; parts: Part[]; also: string[] };
+/** Los gramos de carbohidratos de una porción. La grasa es lo que falta para llegar a las calorías: nueve por gramo. */
+const carbs: Record<string, number> = Object.fromEntries(
+	(
+		'arroz 45|arepa 40|arepa-queso 38|arepa-huevo 34|pan 14|tostada 14|papa 29|papas-fritas 41|pure 35|yuca 55|platano 46|patacon 24|pasta 43|avena 33|cereal 33|granola 35|quinua 39|mazorca 22|tortilla 24|pancakes 35|croissant 31|galletas 22|' +
+		'huevo 1|pollo-frito 11|camarones 1|frijoles 40|lentejas 38|garbanzos 44|tofu 3|salchicha 2|chorizo 2|jamon 1|queso 1|leche 12|yogur 20|yogur-griego 8|proteina 3|mani 6|almendras 6|crema-mani 4|' +
+		'ensalada 6|verduras 10|hogao 3|aguacate 9|fruta 19|banano 27|manzana 25|pera 26|naranja 16|mandarina 11|mango 24|papaya 15|pina 21|fresas 12|uvas 27|sandia 11|guayaba 8|kiwi 10|' +
+		'arroz-pollo 58|arroz-chino 80|bandeja 115|sancocho 60|ajiaco 58|calentado 68|tamal 52|changua 12|sopa 22|crema 22|lasana 36|pizza 35|hamburguesa 42|perro 44|sandwich 36|wrap 52|sushi 58|' +
+		'empanada 23|bunuelo 26|pandebono 25|almojabana 27|papas-paquete 15|torta 48|helado 16|chocolatina 17|mermelada 13|azucar 4|' +
+		'tinto 1|cafe-leche 8|chocolate 26|aguapanela 23|jugo 26|batido 34|gaseosa 35|cerveza 13|vino 4'
+	)
+		.split('|')
+		.map((one) => one.split(' '))
+		.map(([id, grams]) => [id, Number(grams)])
+);
+/** Lo que les falta para sus calorías no es grasa: es alcohol. */
+const spirits = ['cerveza', 'vino'];
 const f = (id: string, name: string, unit: string, kcal: number, protein: number, parts: string, also = ''): Food => ({
 	id,
 	name,
 	unit,
 	kcal,
 	protein,
+	carbs: carbs[id] ?? 0,
+	fat: spirits.includes(id) ? 0 : Math.max(0, Math.round((kcal - 4 * protein - 4 * (carbs[id] ?? 0)) / 9)),
 	parts: [...parts].map((one) => ({ v: 'verdura', p: 'proteina', h: 'harina', f: 'fruta' })[one] as Part),
 	also: [plain(name), ...(also ? also.split('|') : [])]
 });
@@ -161,13 +179,18 @@ export function foodsIn(text: string): Item[] {
 	return out;
 }
 /** Lo que suman, redondeado: es una idea, no una medida. */
-export function countOf(items: Item[]): { kcal: number; protein: number } {
-	let [kcal, protein] = [0, 0];
+export function countOf(items: Item[]): { kcal: number; protein: number; carbs: number; fat: number } {
+	let [kcal, protein, carbs, fat] = [0, 0, 0, 0];
 	for (const one of items) {
 		const food = byId.get(one.food);
-		if (food) [kcal, protein] = [kcal + food.kcal * one.n, protein + food.protein * one.n];
+		if (food) [kcal, protein, carbs, fat] = [kcal + food.kcal * one.n, protein + food.protein * one.n, carbs + food.carbs * one.n, fat + food.fat * one.n];
 	}
-	return { kcal: Math.round(kcal / 5) * 5, protein: Math.round(protein) };
+	return { kcal: Math.round(kcal / 5) * 5, protein: Math.round(protein), carbs: Math.round(carbs), fat: Math.round(fat) };
+}
+/** Los carbohidratos y las grasas de una comida: los que trae escritos o, si no, los de sus alimentos. */
+export function restOf(meal: Pick<Meal, 'carbs' | 'fat' | 'items'>): { carbs: number; fat: number } {
+	const sum = countOf(meal.items ?? []);
+	return { carbs: meal.carbs ?? sum.carbs, fat: meal.fat ?? sum.fat };
 }
 /** Buscar uno por su nombre. */
 export function foodsNamed(asked: string, many = 8): Food[] {

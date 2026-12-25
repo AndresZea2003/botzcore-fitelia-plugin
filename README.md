@@ -21,8 +21,12 @@ otro: se añade por su enlace, se enciende, y tiene su página en `/plugin/fitel
 
 ## Cómo se ve
 
-El amarillo manda y el sol cuenta el día: cada rayo es algo hecho (`src/ui/Ring.svelte`). Los colores están en `src/css/sol.css`; en
-Perfil se puede cambiar a la temática `botzcore`, y a claro u oscuro.
+Papel casi blanco y tarjetas grandes y redondas. El amarillo es la energía y lo que se pulsa; el verde, lo que ya se hizo. El día es un
+amanecer: el sol sube por su arco según lo comido (`src/ui/Dawn.svelte`), con las proteínas, los carbohidratos y las grasas debajo, siempre
+aproximados. La comida se ve en miniaturas (`src/ui/pictures.ts`) y los ejercicios los hace un muñeco (`src/ui/Figure.svelte`). Los colores
+están en `src/css/sol.css`; en Perfil se puede cambiar a la temática `botzcore`, y a claro u oscuro.
+
+Las miniaturas de `src/art` son de [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), de Microsoft, con licencia MIT (`src/art/LICENCIA.md`).
 
 ## Con cuidado
 

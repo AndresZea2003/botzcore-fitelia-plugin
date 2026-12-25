@@ -8,12 +8,12 @@ export const looks: { value: Look; label: string; shown: Record<'page' | 'sun' |
 	{
 		value: 'sol',
 		label: 'Sol',
-		shown: { page: 'light-dark(#f1f1ee, #131209)', sun: 'light-dark(#ffcb14, #2b250d)', line: 'light-dark(#1d1a0e, #ffcb14)', card: 'light-dark(#ffffff, #201e14)', accent: '#ffcb14' }
+		shown: { page: 'light-dark(#f6f5f2, #121110)', sun: 'light-dark(#ffffff, #1f1d1a)', line: '#ffc61a', card: 'light-dark(#ffffff, #1f1d1a)', accent: '#ffc61a' }
 	},
 	{
 		value: 'botzcore',
 		label: 'botzcore',
-		shown: { page: 'light-dark(#e4e4e6, #2b2b2f)', sun: 'light-dark(#ffffff, #232327)', line: 'light-dark(#c9c9ce, #55555c)', card: 'light-dark(#ffffff, #3a3a40)', accent: 'light-dark(#1f1f23, #e7e7ea)' }
+		shown: { page: 'light-dark(#e4e4e6, #2b2b2f)', sun: 'light-dark(#ffffff, #232327)', line: 'light-dark(#1f1f23, #e7e7ea)', card: 'light-dark(#ffffff, #3a3a40)', accent: 'light-dark(#1f1f23, #e7e7ea)' }
 	}
 ];
 

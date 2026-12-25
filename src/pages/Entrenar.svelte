@@ -172,14 +172,12 @@
 
 <style>
 	.play {
-		--behind: var(--sun);
-		--figure-load: var(--sun-load);
 		display: flex;
 		flex-direction: column;
 		height: 100%;
 		padding: calc(var(--under) + 0.5rem) 1rem max(1rem, env(safe-area-inset-bottom));
-		background-color: var(--sun);
-		color: var(--on-sun);
+		background-color: var(--color-page);
+		color: var(--color-ink);
 		overflow-y: auto;
 		user-select: none;
 	}
@@ -216,13 +214,13 @@
 				background-color: var(--ring-rest);
 			}
 			& i {
-				background-color: var(--ring);
+				background-color: var(--done);
 				transform-origin: left;
 				transition: scale 320ms var(--ease-fluid);
 			}
 		}
 		& .here button::before {
-			box-shadow: 0 0 0 2px var(--sun), 0 0 0 3.5px var(--on-sun);
+			box-shadow: 0 0 0 2px var(--color-page), 0 0 0 3.5px var(--on-sun);
 		}
 	}
 	.way,
@@ -263,7 +261,6 @@
 		width: min(100cqmin, 22rem);
 		height: min(100cqmin, 22rem);
 		padding: min(2.25rem, 10cqmin);
-		--behind: var(--sun-disc);
 		border-radius: 50%;
 		background-color: var(--sun-disc);
 	}
@@ -369,9 +366,9 @@
 			border-color: var(--on-sun);
 		}
 		& .done {
-			border-color: var(--ring);
-			background-color: var(--ring);
-			color: var(--on-accent);
+			border-color: var(--done);
+			background-color: var(--done);
+			color: var(--on-done);
 		}
 	}
 	.does {
@@ -398,9 +395,14 @@
 			width: 2.75rem;
 		}
 	}
+	.does :global(.stepper) {
+		background-color: var(--color-card);
+		box-shadow: inset 0 0 0 1px var(--color-line);
+	}
 	.soft {
-		background-color: color-mix(in oklab, var(--on-sun) 15%, transparent);
-		color: var(--on-sun);
+		background-color: var(--color-card);
+		box-shadow: inset 0 0 0 1px var(--color-line);
+		color: var(--color-ink);
 	}
 	.small {
 		display: flex;
@@ -451,14 +453,16 @@
 		& button {
 			min-height: 3.5rem;
 			border-radius: 1.25rem;
-			background-color: color-mix(in oklab, var(--on-sun) 15%, transparent);
+			background-color: var(--color-card);
+			box-shadow: inset 0 0 0 1px var(--color-line);
 			font-size: 1.0625rem;
 			font-weight: 650;
 			cursor: pointer;
 
 			&[aria-checked='true'] {
-				background-color: var(--on-sun);
-				color: var(--sun);
+				background-color: var(--picked);
+				box-shadow: none;
+				color: var(--on-picked);
 			}
 		}
 	}

@@ -45,14 +45,20 @@ export function energy(me: Me | undefined, kg: number | undefined): Energy | und
 
 /** Lo menos que se admite al día si el número lo pone la persona. */
 export const lowestKcal = (sex: Me['sex']) => (sex === 'mujer' ? 1400 : 1600);
-export type Day = { kcal: number; protein?: number; /** Si lo puso la persona, y no sale de la cuenta. */ own: boolean };
+export type Day = { kcal: number; protein?: number; carbs?: number; fat?: number; /** Si lo puso la persona, y no sale de la cuenta. */ own: boolean };
 /** Las calorías de un día para comparar con lo comido: las que puso la persona o, si no, el medio de las estimadas. */
 export function dayEnergy(me: Me | undefined, kg: number | undefined): Day | undefined {
 	if (!canCount(me)) return;
 	const much = energy(me, kg);
 	const protein = much && Math.round((much.protein[0] + much.protein[1]) / 2);
-	if (me.kcal) return { kcal: Math.max(lowestKcal(me.sex), me.kcal), protein, own: true };
-	return much && { kcal: (much.from + much.to) / 2, protein, own: false };
+	const whole = (kcal: number, own: boolean): Day => {
+		if (!protein) return { kcal, own };
+		// Tres de cada diez calorías, de grasas; de carbohidratos, las que queden.
+		const fat = Math.round((kcal * 0.3) / 9 / 5) * 5;
+		return { kcal, protein, carbs: Math.max(0, Math.round((kcal - 4 * protein - 9 * fat) / 4 / 5) * 5), fat, own };
+	};
+	if (me.kcal) return whole(Math.max(lowestKcal(me.sex), me.kcal), true);
+	return much && whole((much.from + much.to) / 2, false);
 }
 
 export type Aimed = { fine: true; weeks: number } | { fine: false; why: string };

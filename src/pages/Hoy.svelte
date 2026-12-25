@@ -491,7 +491,7 @@
 			margin-right: 0;
 		}
 		.weekly {
-			margin-right: 3.5rem;
+			margin-right: var(--beside-me, 3.5rem);
 		}
 	}
 	@media (width >= 60rem) {

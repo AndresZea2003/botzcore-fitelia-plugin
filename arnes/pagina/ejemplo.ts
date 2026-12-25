@@ -5,7 +5,7 @@ import { blank, fresh, type Data, type Me, type MealKind } from '../../src/fit/t
 import { mark, pack, split } from '../../src/shell/parts.ts';
 
 // Datos inventados para mirar las pantallas llenas. Solo en el arnés.
-export async function ejemplo() {
+export async function ejemplo(entorno: string) {
 	const today = dayOf();
 	const now = weekday(today);
 	const me: Me = { name: 'Alex', aim: 'fuerza', level: 'a-veces', place: 'gimnasio', days: [now, (now + 2) % 7, (now + 4) % 7].sort((a, b) => a - b), born: 1995, tall: 168, sex: 'mujer', gentle: false, cares: '', since: noon(shift(today, -60)) };
@@ -39,11 +39,11 @@ export async function ejemplo() {
 	data.team = [{ id: 'bot-rayo', name: 'Rayo', craft: 'entreno' }, { id: 'bot-canela', name: 'Canela', craft: 'comida' }];
 	data.groups = [{ id: 'grupo-uno', name: 'Mi semana', bots: ['bot-rayo', 'bot-canela'], since: Date.now() - 86_400_000, sessions: {} }];
 	const packed = await pack(JSON.stringify(data));
-	for (const key of Object.keys(localStorage)) if (/^kept:|^arnes:|^fitelia:entrenando/.test(key)) localStorage.removeItem(key);
+	for (const key of Object.keys(localStorage)) if (/^kept:|^arnes:|^fitelia:entrenando|^fitelia:sin-guardar/.test(key)) localStorage.removeItem(key);
 	const parts = split(packed);
-	parts.forEach((part, at) => localStorage.setItem(`kept:datos-a-${at}`, part));
-	localStorage.setItem('kept:datos', JSON.stringify({ v: 1, slot: 'a', parts: parts.length, mark: mark(packed), at: Date.now(), by: 'arnes' }));
-	localStorage.setItem('arnes:bots', JSON.stringify([
+	parts.forEach((part, at) => localStorage.setItem(`kept:${entorno}:datos-a-${at}`, part));
+	localStorage.setItem(`kept:${entorno}:datos`, JSON.stringify({ v: 1, slot: 'a', parts: parts.length, mark: mark(packed), at: Date.now(), by: 'arnes' }));
+	localStorage.setItem(`arnes:${entorno}:bots`, JSON.stringify([
 		{ id: 'bot-rayo', name: 'Rayo', created: 1, rules: '', look: null },
 		{ id: 'bot-canela', name: 'Canela', created: 2, rules: '', look: null },
 		{ id: 'bot-otro', name: 'Archivero', created: 3, rules: '', look: null }

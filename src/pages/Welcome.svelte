@@ -8,9 +8,12 @@
 	import { fit } from '../fit/fit.svelte';
 	import { aims, levels, places, type Aim, type Level, type Me, type Place, type Shows } from '../fit/types';
 	import About from '../ui/About.svelte';
+	import PlaceMenu from '../ui/PlaceMenu.svelte';
 	import Ring from '../ui/Ring.svelte';
 	import { aimArt, levelArt, placeArt } from '../ui/pictures';
 	import { given } from '../shell/given.svelte';
+	import { shared, sharing } from '../shell/people';
+	import { places as diaries } from '../shell/places.svelte';
 
 	// La bienvenida: cuatro pasos cortos, y se sale con un plan para hoy.
 	let step = $state(0);
@@ -36,6 +39,7 @@
 
 <div class="scroll">
 	<div class="welcome">
+		{#if !step && diaries.many}<div class="where"><PlaceMenu look="chip" />{#if diaries.here && shared(diaries.here)}<p class="quiet">{sharing(diaries.here)}</p>{/if}</div>{/if}
 		<header>
 			{#if step}<button type="button" class="tool" aria-label="Atrás" onclick={() => step--}><ChevronLeft size={24} strokeWidth={1.75} /></button>{/if}
 			<ol aria-label="Paso {step + 1} de {steps}">{#each titles.slice(0, steps) as one, at (one)}<li class={{ on: at <= step }}></li>{/each}</ol>
@@ -73,6 +77,14 @@
 		min-height: 100%;
 		margin-inline: auto;
 		padding: calc(var(--under) + 0.75rem) 1.25rem max(1rem, env(safe-area-inset-bottom));
+	}
+	.where {
+		display: grid;
+		justify-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+		text-align: center;
+		text-wrap: balance;
 	}
 	header {
 		display: flex;

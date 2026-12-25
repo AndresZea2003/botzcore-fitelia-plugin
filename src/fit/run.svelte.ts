@@ -1,14 +1,24 @@
 import { moveOf } from './moves.ts';
 import { fit } from './fit.svelte.ts';
 import { lastOf, onward } from './plan.ts';
+import { places } from '../shell/places.svelte.ts';
 import { fresh, type Feel, type Routine, type Session, type Set, type Step } from './types.ts';
 
 // El entreno de ahora mismo. Se cuenta por la hora y no por los segundos que pasan, así que da igual que el teléfono se bloquee; y queda en
-// el navegador, para seguir por donde iba si la página se cierra. Solo al terminar pasa a lo guardado.
+// el navegador, para seguir por donde iba si la página se cierra o se pasa a otro diario: cada uno tiene el suyo. Solo al terminar pasa a
+// lo guardado.
 
 export type Count = { kind: 'descanso' | 'tiempo'; from: number; until: number };
 type Run = { id: string; routine?: string; name: string; at: number; steps: Step[]; done: Record<string, Set[]>; index: number; count?: Count };
-const key = 'fitelia:entrenando';
+/** Donde quedaba antes de haber varios diarios. */
+const old = 'fitelia:entrenando';
+const keyOf = () => `${old}:${places.key}`;
+const read = (key: string): Run | undefined => {
+	const had = JSON.parse(localStorage.getItem(key) ?? 'null') as Run | null;
+	// Uno de hace más de doce horas ya no es el de ahora.
+	if (had?.steps?.length && Date.now() - had.at < 12 * 3_600_000) return had;
+	localStorage.removeItem(key);
+};
 /** Sin peso dicho en la rutina, se empieza con el que se movió la última vez. */
 function carried(step: Step): Step {
 	if (step.kg !== undefined || !moveOf(step.move)?.load) return step;
@@ -48,12 +58,20 @@ class Running {
 	part = $derived(this.now?.count ? Math.min(1, Math.max(0, this.left / ((this.now.count.until - this.now.count.from) / 1000))) : 0);
 	#timer?: ReturnType<typeof setInterval>;
 
-	constructor() {
+	/** Sigue el que estuviera en marcha en este diario. */
+	resume() {
+		clearInterval(this.#timer);
+		this.now = undefined;
 		try {
-			const had = JSON.parse(localStorage.getItem(key) ?? 'null') as Run | null;
-			// Uno de hace más de doce horas ya no es el de ahora.
-			if (had?.steps?.length && Date.now() - had.at < 12 * 3_600_000) this.now = had;
-			else localStorage.removeItem(key);
+			this.now = read(keyOf());
+			// El de antes no dice de qué diario es: es del que tenga su rutina.
+			for (const key of [old, `${old}:sin-cuenta`]) {
+				const loose = this.now || key === keyOf() ? undefined : read(key);
+				if (!loose || !fit.routineOf(loose.routine)) continue;
+				this.now = loose;
+				localStorage.removeItem(key);
+				this.#keep();
+			}
 		} catch {
 			// No se entiende: se empieza otro.
 		}
@@ -61,8 +79,8 @@ class Running {
 	}
 	#keep() {
 		try {
-			if (this.now) localStorage.setItem(key, JSON.stringify(this.now));
-			else localStorage.removeItem(key);
+			if (this.now) localStorage.setItem(keyOf(), JSON.stringify(this.now));
+			else localStorage.removeItem(keyOf());
 		} catch {
 			// Sin sitio, dura lo que dure la página.
 		}
@@ -147,6 +165,7 @@ class Running {
 	}
 	#said = 0;
 	#look() {
+		if (fit.still) return clearInterval(this.#timer);
 		const count = this.now?.count;
 		if (!count) return clearInterval(this.#timer);
 		this.left = Math.max(0, (count.until - Date.now()) / 1000);
@@ -186,6 +205,7 @@ class Running {
 }
 
 export const run = new Running();
+fit.opened = () => run.resume();
 // Quien le habla a un bot mientras entrena no tiene que contarle por dónde va.
 fit.around = () => {
 	const { now, step } = run;

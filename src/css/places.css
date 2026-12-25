@@ -1,0 +1,80 @@
+/* El nombre del diario en que se está, que abre la lista de los demás. En la barra del lado, flotando arriba en el teléfono, o de título. */
+.place {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+	max-width: 100%;
+	height: 2.75rem;
+	padding-inline: 0.75rem;
+	border-radius: var(--round-md);
+	color: var(--color-ink);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	cursor: pointer;
+	outline-offset: 2px;
+	transition:
+		background-color 180ms var(--ease-fluid),
+		transform 180ms var(--ease-fluid);
+
+	& svg {
+		flex: none;
+	}
+	& > svg:last-child {
+		color: var(--color-muted);
+	}
+	&:active {
+		transform: scale(0.97);
+	}
+	&:focus-visible {
+		outline: 2px solid var(--color-ink);
+	}
+	&.in-bar {
+		width: 100%;
+		margin-bottom: 0.5rem;
+		box-shadow: inset 0 0 0 1px var(--color-line-strong);
+		outline-offset: -2px;
+
+		& .place-name {
+			flex: 1;
+			text-align: left;
+		}
+		&:is(:hover, [data-state='open']) {
+			background-color: color-mix(in oklab, var(--color-ink) 6%, transparent);
+		}
+	}
+	&.in-chip {
+		border-radius: 999px;
+		padding-inline: 0.875rem;
+	}
+	&.in-title {
+		box-shadow: inset 0 0 0 1px var(--color-line-strong);
+	}
+}
+.place-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.places-menu {
+	width: 18rem;
+	max-width: calc(100vw - 1rem);
+	max-height: min(28rem, 100vh - 5rem);
+	overflow-y: auto;
+}
+.places-apart {
+	padding-top: 0.625rem;
+}
+.places-lines {
+	display: grid;
+	min-width: 0;
+
+	& > * {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+.places-name {
+	font-weight: 550;
+}

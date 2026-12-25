@@ -30,6 +30,9 @@
 	/** Donde no caben la lista y un chat a la vez (una tableta de pie): o la una o el otro. */
 	const tight = $derived(!phone && width > 0 && width < 724);
 	const open = $derived(fit.room(con) ?? (phone || tight ? undefined : fit.rooms[0]));
+	/** El chat que se cierra sigue a la vista mientras se desliza: hasta que se va, es el de antes. */
+	let last: typeof open;
+	const shown = $derived((last = open ?? last));
 	const missing = $derived(crafts.filter((one) => !fit.bots.some((bot) => bot.craft === one.value)));
 	const seen = $derived(open && fit.bots.find((one) => one.id === page.url.searchParams.get('ver') && open.bots.includes(one.id)));
 	const beside = $derived(width >= 760);
@@ -79,7 +82,7 @@
 			{/if}
 		</div>
 		{#if open}
-			<div class={['open', { narrow: seen && beside, alone: tight }]} inert={!!seen && !beside} transition:slide={phone}><Soon wait={phone}>{#key open.id}<RoomView room={open} watching={!!seen} />{/key}</Soon></div>
+			<div class={['open', { narrow: seen && beside, alone: tight }]} inert={!!seen && !beside} transition:slide={phone}><Soon wait={phone}>{#key open.id}<RoomView room={shown ?? open} watching={!!seen} />{/key}</Soon></div>
 			{#if seen}
 				<div class={['seen', { over: !beside }]} transition:expand><div class="whole">
 					<header>

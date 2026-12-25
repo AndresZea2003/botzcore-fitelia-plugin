@@ -4,8 +4,10 @@ type Attached = { id: string; name: string; kind: string; size: number };
 type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; files?: Attached[] };
 type Known = { link: string; why?: string; bots: Bot[]; listed: boolean };
 type Session = { id: string; bot: string; name: string | null; spoken: Said[] };
-const read = <T>(name: string, or: T): T => JSON.parse(localStorage.getItem(`arnes:${name}`) ?? 'null') ?? or;
-const write = (name: string, value: unknown) => localStorage.setItem(`arnes:${name}`, JSON.stringify(value));
+// Los bots y lo hablado son de cada entorno: el que haya al conectarse, que es lo que hace una línea de verdad.
+let at = 'e-personal';
+const read = <T>(name: string, or: T): T => JSON.parse(localStorage.getItem(`arnes:${at}:${name}`) ?? 'null') ?? or;
+const write = (name: string, value: unknown) => localStorage.setItem(`arnes:${at}:${name}`, JSON.stringify(value));
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 // `motor`: fuera, callado o lento; y para el navegador de los bots: otra (contestan en otra máquina, con navegador y mini PC), sola (en otra
 // que está apagada), instalando (la suya aún lo instala) y ocupado (no se puede encender ahora).
@@ -64,6 +66,8 @@ export class Engine {
 	known: Known;
 	heard: (told: Record<string, unknown>) => void;
 	#stops = new Set<string>();
+	/** El que solo mira qué plugins hay en un entorno: no es el de esta página. */
+	#quiet: boolean;
 	readonly wholes: Record<string, string> = {};
 	async put(_: string, file: File, held: (bytes: number) => void): Promise<Attached> {
 		if (sessionStorage.roto) throw new Error('De prueba: no llega.');
@@ -77,8 +81,22 @@ export class Engine {
 	}
 	/** `sessionStorage.hay` es la versión que habría en el enlace; «vieja», una versión de botzcore que no sabe mirarlo. */
 	get plugins() {
-		return sessionStorage.hay === 'vieja' ? undefined : async () => (await wait(700), { said: [{ id: 'fitelia', version: sessionStorage.hay || (await (await fetch('/plugin.json')).json()).version }] });
+		return sessionStorage.hay === 'vieja' ? undefined : async (now?: boolean) => (await wait(now ? 700 : 60), this.#plugged());
 	}
+	#added = false;
+	async #plugged(pon = false) {
+		const there = await (await fetch('/arnes/plugins', { method: 'POST', body: JSON.stringify(pon ? { pon: 'si' } : {}) })).json();
+		if (there.denied) return { refused: 'denied' };
+		const one = { id: 'fitelia', at: 'https://ejemplo.test/fitelia', added: true, on: there.on, version: sessionStorage.hay || (await (await fetch('/plugin.json')).json()).version };
+		return { said: there.on || this.#added ? [one] : [] };
+	}
+	async addPlugin(link: string) {
+		await wait(150);
+		if (link !== 'https://ejemplo.test/fitelia') return { refused: 'missing' };
+		this.#added = true;
+		return this.#plugged();
+	}
+	async turnPlugin() { return this.#added ? this.#plugged(true) : { refused: 'missing' }; }
 	async pointed() { return { refused: 'missing' }; }
 
 	// La pantalla de un bot: una página dibujada aquí, donde se ve por dónde anda la mano y lo que se teclea.
@@ -135,9 +153,10 @@ export class Engine {
 			close: () => ((over = true), void closed)
 		};
 	}
-	constructor(where: { at?: string }, { known, heard }: { known: Known; heard: (told: Record<string, unknown>) => void }) {
+	constructor(where: { at?: string }, { known = unknown(), heard }: { known?: Known; heard?: (told: Record<string, unknown>) => void } = {}) {
+		this.#quiet = !heard;
 		this.far = where.at === 'otra';
-		[this.known, this.heard] = [known, heard];
+		[this.known, this.heard] = [known, heard ?? (() => undefined)];
 		void this.connect();
 		// Como botzcore: la lista de bots se renueva entera cada pocos segundos, aunque diga lo mismo.
 		setInterval(() => (this.known.bots = structuredClone(read<Bot[]>('bots', []).map((one) => ({ ...one, machine: this.known.bots.find((it) => it.id === one.id)?.machine ?? null })))), 2000);
@@ -150,6 +169,9 @@ export class Engine {
 		this.known.link = 'reaching';
 		await wait(mode() === 'lento' ? 5000 : 120);
 		if (mode() === 'fuera') return void (this.known.link = 'away');
+		const there = await (await fetch('/arnes/plugins')).json();
+		if (there.away) return void (this.known.link = 'away');
+		if (!this.#quiet) at = there.at;
 		this.known.bots = read<Bot[]>('bots', []).map((one) => ({ ...one, machine: mode() === 'otra' || mode() === 'sola' ? 'otra' : null }));
 		this.known.listed = true;
 		this.known.link = 'open';

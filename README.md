@@ -24,6 +24,10 @@ otro: se añade por su enlace, se enciende, y tiene su página en `/plugin/fitel
   (`machineOf` en `src/shell/heart.svelte.ts`).
 - **Tareas programadas** (`src/fit/jobs.ts`). Solo se hacen con Fitelia abierta; si estaba cerrada, al abrirla, hasta tres horas después.
 - **Los datos.** Se guardan con `kit.kept`, en la máquina que tiene los de botzcore. El entreno a medias, en el navegador.
+- **Diarios.** Cada entorno de botzcore es un diario, con sus propios datos, bots y gente: para llevar aparte lo de otra persona. Se cambia y
+  se crea desde su nombre, arriba, donde también se dice quién más lo ve (`src/ui/PlaceMenu.svelte`). Como en cuál se está es de todo el
+  navegador, nada se lee ni se guarda sin comprobar que sigue siendo el mismo (`src/shell/places.svelte.ts`), y lo que quede sin guardar y el
+  entreno a medias van separados por diario (`src/fit/drafts.ts`). Al pasar a otro se mira que allí esté Fitelia (`src/shell/move.svelte.ts`).
 
 ## Cómo se ve
 
@@ -47,7 +51,7 @@ No se conecta a relojes ni a otras apps, no lee códigos de barras, no saca calo
 
 ```
 bun install
-bun run build && bun run arnes   # http://127.0.0.1:5195/plugin/fitelia?datos=ejemplo, con un botzcore de mentira
+bun run build && bun run arnes   # http://127.0.0.1:5195/plugin/fitelia?datos=ejemplo, con un botzcore de mentira (sus modos, en arnes/servir.ts)
 bun run dev                      # el enlace que se añade en un botzcore local
 bun run check                    # tipos, pruebas, compilación y plugin.json
 bun run pack                     # lo que se publica, en dist/

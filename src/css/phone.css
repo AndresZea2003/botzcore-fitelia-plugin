@@ -105,6 +105,8 @@
 		/* Lo que ocupan, con aire, lo de arriba y la barra de abajo: lo que se desliza empieza y acaba fuera de ellos. Con nombre propio:
 		   botzcore tiene registrados `--over-*` y `--gone-*` sin herencia, y aquí dentro llegarían vacíos. */
 		--fit-top: calc(var(--under) + 4.25rem);
+		/* Donde empieza el título: a la altura del perfil o, si ahí va el nombre del diario, debajo. */
+		--fit-title: calc(var(--under) + 0.625rem);
 		--fit-foot: calc(max(0.75rem, env(safe-area-inset-bottom)) + 5rem);
 		--gutter-foot: max(0.75rem, env(safe-area-inset-bottom));
 		-webkit-tap-highlight-color: transparent;
@@ -138,7 +140,7 @@
 
 	/* Las pantallas que se deslizan enteras. */
 	main .scroll > :is(.column, .page) {
-		padding: calc(var(--under) + 0.625rem) 1rem var(--fit-foot);
+		padding: var(--fit-title) 1rem var(--fit-foot);
 
 		/* Con «volver» arriba, el título va debajo; sin él, a su altura. */
 		&.below {
@@ -152,6 +154,15 @@
 		}
 	}
 
+	main.placed {
+		--fit-title: var(--fit-top);
+		--beside-me: 0;
+
+		& .scroll > :is(.column, .page) > .head {
+			margin-right: 0;
+		}
+	}
+
 	/* La lista de los chats: título, búsqueda y filtros se van con ella al deslizar. */
 	main .inbox {
 		.window {
@@ -160,7 +171,7 @@
 		}
 		.list {
 			width: 100%;
-			padding: calc(var(--under) + 0.625rem) 0 var(--fit-foot);
+			padding: var(--fit-title) 0 var(--fit-foot);
 			border-right: 0;
 			overflow-y: auto;
 			overscroll-behavior: contain;

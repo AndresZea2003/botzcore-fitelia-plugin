@@ -16,6 +16,8 @@
 	import { given } from './shell/given.svelte';
 	import { heart } from './shell/heart.svelte';
 	import { kept } from './shell/kept.svelte';
+	import { move } from './shell/move.svelte';
+	import { places } from './shell/places.svelte';
 	import { renew } from './shell/renew.svelte';
 	import { page } from './shell/route.svelte';
 	import { still } from './shell/still';
@@ -28,7 +30,9 @@
 	import CallScreen from './ui/CallScreen.svelte';
 	import Group from './ui/Group.svelte';
 	import JobForm from './ui/JobForm.svelte';
+	import Moving from './ui/Moving.svelte';
 	import NewBot from './ui/NewBot.svelte';
+	import PlaceMenu from './ui/PlaceMenu.svelte';
 	import { shell } from './ui/shell.svelte';
 	import TabBar from './ui/TabBar.svelte';
 	import TopBar from './ui/TopBar.svelte';
@@ -47,16 +51,23 @@
 
 	// Lo guardado y los bots, de botzcore. La máquina que los tiene puede tardar en contestar: se le vuelve a preguntar hasta que lo haga.
 	let since = $state(0);
+	// botzcore puede quitar Fitelia de la página, cambiar de entorno sin recargarla y volver a ponerla: hasta saber que se sigue en el mismo
+	// diario no se enseña nada de lo que ya hubiera aquí.
+	let sure = $state(false);
+	$effect(() => {
+		if (places.gone) untrack(() => move.follow());
+	});
 	onMount(() => {
+		void places.begin().then(() => (sure = true));
 		void heart.start();
 		const begun = Date.now();
 		const timer = setInterval(() => {
 			since = Date.now() - begun;
+			if (!sure) return;
 			if (fit.phase === 'ready' || fit.phase === 'broken') return clearInterval(timer);
 			if (kept.near) void fit.load();
 			else if (since > 9000) fit.phase = 'away';
 		}, 400);
-		if (kept.near) void fit.load();
 		return () => clearInterval(timer);
 	});
 	// Si se acaba de poner una versión nueva, se dice; y de vez en cuando se mira si hay otra, con lo que botzcore ya sabe.
@@ -73,12 +84,16 @@
 		renewed = undefined;
 		untrack(() => shell.tell(`${given.name} ya está en la versión ${now}`));
 	});
+	const arrived = places.arrived();
+	$effect(() => {
+		if (sure && arrived && fit.phase === 'ready' && fit.me) untrack(() => shell.tell(`Estás en «${arrived}»`));
+	});
 	const again = () => (void heart.start(), void fit.load());
 
 	// Lo que cambie se guarda solo; lo que cambie en otro sitio se trae al volver a esta página.
 	$effect(() => fit.save());
 	$effect(() => {
-		const turned = () => (document.visibilityState === 'hidden' ? fit.leaving() : (fit.tick(), void fit.sync().catch(() => undefined)));
+		const turned = () => (document.visibilityState === 'hidden' ? fit.leaving() : (fit.tick(), void places.check().then(() => fit.sync()).catch(() => undefined)));
 		addEventListener('pagehide', fit.leaving);
 		document.addEventListener('visibilitychange', turned);
 		return () => (fit.leaving(), removeEventListener('pagehide', fit.leaving), document.removeEventListener('visibilitychange', turned));
@@ -102,8 +117,10 @@
 <svelte:window onpointerdowncapture={rememberPress} onclickcapture={rememberPress} onkeydown={rememberPress} />
 
 <EnvironmentProvider value={() => host.shadowRoot ?? document}>
-	{#if fit.phase !== 'ready'}
+	{#if places.gone || move.to}<Moving />
+	{:else if !sure || fit.phase !== 'ready'}
 		<main class="alone">
+			{#if sure && places.many && since > 1200}<div class="other"><PlaceMenu look="chip" /></div>{/if}
 			{#if fit.phase === 'broken'}
 				<Blank title="No se pudo leer lo guardado">
 					botzcore lo tiene, pero le falta una parte. Prueba otra vez antes de empezar de cero.
@@ -121,7 +138,7 @@
 	{:else}
 		{#key fit.data.id}
 			{#if !playing}{#if !shell.phone.current}<Dock />{:else}{#if page.url.pathname !== '/equipo' || !shell.deep}<TopBar />{/if}{#if !shell.deep}<TabBar />{/if}{/if}{/if}
-			<main class={{ full: playing }}><Page /></main>
+			<main class={{ full: playing, placed: !!places.here }}><Page /></main>
 			<MealForm />
 			<HabitForm />
 			<WeighForm />
@@ -132,10 +149,10 @@
 			<BotSettings />
 		{/key}
 		{#if fit.unsaved}<p class="unsaved floating" role="status">{fit.unsaved === 'full' ? 'No cabe más en botzcore: lo último no se guardó' : 'Sin guardar todavía: botzcore no contesta'}</p>{/if}
-		<Undo />
 		<CallMini />
 		<CallScreen />
 	{/if}
+	{#if !places.gone && !move.to}<Undo />{/if}
 </EnvironmentProvider>
 
 <style>
@@ -146,6 +163,11 @@
 		z-index: 2;
 		/* A los lados, con el teléfono tumbado, queda libre lo que tapa la cámara. */
 		padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+	}
+	.other {
+		position: absolute;
+		top: calc(var(--under) + 0.75rem);
+		max-width: calc(100% - 2rem);
 	}
 	.alone {
 		display: grid;

@@ -1,6 +1,7 @@
 import { looksOwed, previewOf, type AccountPasskey, type AccountSession } from '@botzcore/ui';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { places } from './places.svelte.ts';
 
 // Los bots de verdad: los de la persona en botzcore, en la máquina que guarda sus datos. Se habla con ese motor como lo hace la app de
 // botzcore, con lo que ella misma reparte para eso (`/client.js`); aquí solo se le da un sitio donde Svelte se entere de cada cambio.
@@ -38,6 +39,8 @@ export type Talk = {
 type Link = 'reaching' | 'open' | 'away';
 type Session = { id: string; bot: string; name: string | null; machine?: string | null };
 type Which = 'browser' | 'computer';
+/** Un plugin de un entorno: `at` es su enlace. */
+type Plugin = { id: string; version: string; at?: string; added?: boolean; on?: boolean };
 type Told =
 	| { tell: 'sessions'; bot: string; sessions: Session[] }
 	| { tell: 'begun'; session: Session }
@@ -65,7 +68,9 @@ interface Engine {
 	watchDesktop?(bot: string, preview: boolean, receive: (data: string | Blob | Uint8Array) => void | Promise<void>, closed: (why?: string) => void, which?: Which): Channel;
 	desktopCommand?(bot: string, action: 'status' | 'open' | 'browser', which?: Which): Promise<{ said: { assigned: boolean; running: boolean } } | { refused: string }>;
 	/** Los plugins de la persona; con `now`, volviendo a leer cada uno de su enlace. No todas las versiones de botzcore lo dan. */
-	plugins?(now?: boolean): Promise<{ said: { id: string; version: string }[] } | { refused: string }>;
+	plugins?(now?: boolean): Promise<{ said: Plugin[] } | { refused: string }>;
+	addPlugin?(link: string): Promise<{ said: Plugin[] } | { refused: string }>;
+	turnPlugin?(id: string, on: boolean): Promise<{ said: Plugin[] } | { refused: string }>;
 	pointed(bot: string, spoken: string, nth: number, at?: number, most?: number, session?: string): Promise<{ bytes: Uint8Array<ArrayBuffer> } | { refused: string }>;
 }
 interface Engines {
@@ -259,6 +264,7 @@ class Heart {
 	talkIn = (bot: string, session?: string): Talk | undefined => (session ? this.#talks.get(key(bot, session)) : undefined);
 
 	async #do(ask: { ask: string; [more: string]: unknown }) {
+		await places.sure;
 		const engine = this.#engine;
 		if (engine?.link !== 'open') throw new Error(words('away'));
 		const refused = await engine.ask(ask);
@@ -321,6 +327,43 @@ class Heart {
 		const got = await engine.plugins(now);
 		if ('refused' in got) throw new Error(words(got.refused));
 		return got.said.find((one) => one.id === id)?.version;
+	}
+
+	/** De qué enlace es un plugin, para ponerlo también en otro entorno. */
+	async linkOf(id: string): Promise<string | undefined> {
+		const engine = this.#engine;
+		const got = engine?.link === 'open' ? await engine.plugins?.(false).catch(() => undefined) : undefined;
+		return got && 'said' in got ? got.said.find((one) => one.id === id)?.at : undefined;
+	}
+	/**
+	 * Mira si un plugin está puesto en el entorno en que está ahora el navegador, que puede no ser el de esta página: con motores nuevos. Con
+	 * `link`, lo pone si no lo está. `denied`: esa persona no puede usar ahí los plugins.
+	 */
+	async plugged(id: string, link?: string): Promise<'on' | 'off' | 'away' | 'denied'> {
+		const client = this.client;
+		if (!client) return 'away';
+		const engines = new client.Engines(new client.Engine(client.here()));
+		const close = engines.open();
+		try {
+			for (const until = Date.now() + 12_000; Date.now() < until && engines.data?.link !== 'open'; ) await new Promise((done) => setTimeout(done, 250));
+			const engine = engines.data;
+			if (engine?.link !== 'open') return 'away';
+			// Un botzcore que no lo sabe decir: se abre, y él dirá.
+			if (!engine.plugins) return 'on';
+			let got = await engine.plugins(false);
+			const there = () => ('said' in got ? got.said.find((one) => one.id === id) : undefined);
+			if (link && 'said' in got && !there()?.on) {
+				const had = there();
+				if ((!had || had.added === false) && engine.addPlugin) got = await engine.addPlugin(link);
+				if (engine.turnPlugin) got = await engine.turnPlugin(id, true);
+			}
+			if ('refused' in got) return got.refused === 'denied' ? 'denied' : link ? 'off' : 'away';
+			return there()?.on ? 'on' : 'off';
+		} catch {
+			return 'away';
+		} finally {
+			close();
+		}
 	}
 
 	/** Pregunta con qué cuenta se entró. */

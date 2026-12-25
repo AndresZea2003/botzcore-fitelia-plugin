@@ -2,9 +2,11 @@ import { lookOf, mentionPartsOf, type Look, type Mood } from '@botzcore/ui';
 import { groupName, heart, type Attached, type Talk } from '../shell/heart.svelte.ts';
 import { kept } from '../shell/kept.svelte.ts';
 import { merge } from '../shell/merge.ts';
+import { places } from '../shell/places.svelte.ts';
 import { careFor } from './care.ts';
 import { craftOf } from './crafts.ts';
 import { dayOf } from './days.ts';
+import { forget, leave, take } from './drafts.ts';
 import { dueNow, nextOf } from './jobs.ts';
 import { among, compose, cut, given, heardFrom, offered, passed, plainly, transcribed, wantsScreen, type Mark as About } from './pact.ts';
 import { routineOn, starter } from './plan.ts';
@@ -15,7 +17,8 @@ import { blank, fresh, type Bot, type Craft, type Data, type Goal, type Group, t
 // Lo que Fitelia tiene de la persona y todo lo que se puede hacer con ello. Se guarda solo, en botzcore; y lo que cambió en otro equipo se
 // junta con lo de aquí.
 
-const draftKey = 'fitelia:sin-guardar';
+/** Esta pestaña, para lo que deje sin guardar. */
+const tab = crypto.randomUUID().slice(0, 8);
 export type Doing = { mood: Mood; words: string };
 
 class Fit {
@@ -41,41 +44,43 @@ class Fit {
 		const got = await kept.read();
 		if (got.state === 'away' || got.state === 'broken') return void (this.phase = got.state);
 		if (got.state === 'none') this.#take(blank());
-		else {
-			const there = { ...blank(), ...(JSON.parse(got.text) as Data) };
-			this.#take(there, got.stamp);
-			this.#resume(there);
-		}
+		else this.#take({ ...blank(), ...(JSON.parse(got.text) as Data) }, got.stamp);
+		this.#resume(got.state === 'read');
+		this.opened();
 		this.phase = 'ready';
 	}
+	/** Lo que hay que poner en su sitio al abrirse un diario, antes de enseñarlo (run.svelte.ts). */
+	opened: () => void = () => undefined;
 	#take(data: Data, stamp?: string) {
 		this.last = undefined;
 		this.data = data;
 		this.#saved = JSON.stringify(data);
 		this.#stamp = stamp;
 	}
-	/** Lo que quedó sin guardar al cerrar la página, si era de la misma persona. */
-	#resume(there: Data) {
-		try {
-			const left = JSON.parse(localStorage.getItem(draftKey) ?? 'null') as { base: string; ours: string } | null;
-			localStorage.removeItem(draftKey);
-			if (!left) return;
-			const ours = JSON.parse(left.ours) as Data;
-			if (ours.id === there.id) this.data = merge(JSON.parse(left.base) as Data, ours, there);
-		} catch {
-			// No se entiende: vale lo guardado.
+	/** Lo que quedó sin guardar en este diario al cerrar la página. `kept`: si ya había algo guardado en él. */
+	#resume(kept: boolean) {
+		for (const left of take(localStorage, places.key, kept ? this.data.id : undefined)) {
+			try {
+				const ours = { ...blank(), ...(JSON.parse(left.ours) as Data) };
+				this.data = kept || ours.id === this.data.id ? merge(JSON.parse(left.base) as Data, ours, $state.snapshot(this.data) as Data) : ours;
+			} catch {
+				// No se entiende: vale lo guardado.
+			}
 		}
 	}
 	/** Empieza de cero, cuando lo guardado no se puede leer. */
 	renew() {
 		this.#take(blank());
 		this.#saved = '';
+		this.opened();
 		this.phase = 'ready';
 	}
+	/** Se está pasando a otro diario: desde aquí ya no se guarda, ni se trae, ni se atiende nada. */
+	still = false;
 	/** Guarda en cuanto haya un respiro. */
 	save() {
 		const text = JSON.stringify(this.data);
-		if (this.phase !== 'ready' || text === this.#saved) return;
+		if (this.still || this.phase !== 'ready' || text === this.#saved) return;
 		clearTimeout(this.#timer);
 		this.#timer = setTimeout(() => void this.flush(), 1200);
 	}
@@ -84,12 +89,13 @@ class Fit {
 		return (this.#busy ??= this.#flush().catch(() => this.#later('away')).finally(() => (this.#busy = undefined)));
 	}
 	#later(why: 'away' | 'full') {
+		if (this.still) return;
 		this.unsaved = why;
 		clearTimeout(this.#timer);
 		this.#timer = setTimeout(() => void this.flush(), 8000);
 	}
 	async #flush() {
-		if (this.phase !== 'ready') return;
+		if (this.still || this.phase !== 'ready') return;
 		if (JSON.stringify(this.data) === this.#saved) return void (this.unsaved = undefined);
 		if (!(await this.sync())) return this.#later('away');
 		const text = JSON.stringify(this.data);
@@ -102,9 +108,11 @@ class Fit {
 	}
 	/** Si se guardó algo desde otro sitio, lo junta con lo de aquí. Si se puede seguir guardando. */
 	async sync(): Promise<boolean> {
-		if (this.phase !== 'ready' || !kept.near) return false;
+		if (this.still || this.phase !== 'ready' || !kept.near) return false;
 		const stamp = await kept.stamp();
-		if (stamp === this.#stamp) return true;
+		if (stamp && stamp === this.#stamp) return true;
+		// No está lo que se dejó: lo cambió otro aparato, o esto ya es otro diario. Se comprueba antes de leer o escribir.
+		await places.check();
 		const got = await kept.read();
 		// Había algo y ya no: o no contesta bien, o es otro entorno. Nunca se escribe encima sin saberlo.
 		if (got.state !== 'read') return !this.#stamp && got.state === 'none';
@@ -117,17 +125,37 @@ class Fit {
 		} else this.#take(there, got.stamp);
 		return true;
 	}
+	/** Deja a mano en este equipo lo que falte por guardar. Si no falta nada, o se pudo. */
+	#leave(): boolean {
+		const ours = JSON.stringify(this.data);
+		if (this.phase !== 'ready' || ours === this.#saved || !this.#saved) return true;
+		return leave(localStorage, places.key, tab, { base: this.#saved, ours });
+	}
 	/** Al irse de la página: lo que falte por guardar se deja a mano para la próxima vez. */
 	leaving = () => {
-		const ours = JSON.stringify(this.data);
-		if (this.phase !== 'ready' || ours === this.#saved || !this.#saved) return;
-		try {
-			localStorage.setItem(draftKey, JSON.stringify({ base: this.#saved, ours }));
-		} catch {
-			// Sin sitio: queda lo que ya estuviera guardado.
-		}
-		void this.flush().then(() => JSON.stringify(this.data) === this.#saved && localStorage.removeItem(draftKey));
+		if (this.phase !== 'ready' || JSON.stringify(this.data) === this.#saved) return;
+		this.#leave();
+		if (!this.still) void this.flush().then(() => JSON.stringify(this.data) === this.#saved && forget(localStorage, places.key, tab));
 	};
+	/**
+	 * Antes de pasar a otro diario: lo guarda todo en este y ya no toca nada más. Si botzcore no contesta, queda a mano en este equipo para
+	 * cuando se vuelva. Si ni eso se pudo, no se para, y dice que no.
+	 */
+	async settle(): Promise<boolean> {
+		const until = Date.now() + 6000;
+		while (this.phase === 'ready' && JSON.stringify(this.data) !== this.#saved && Date.now() < until) {
+			await Promise.race([this.flush(), new Promise((done) => setTimeout(done, until - Date.now()))]);
+			if (this.unsaved) break;
+		}
+		return this.hold();
+	}
+	/** Se para ya, sin esperar a guardar. */
+	hold(): boolean {
+		if (!this.#leave()) return false;
+		this.still = true;
+		clearTimeout(this.#timer);
+		return true;
+	}
 
 	/** Hace algo que se puede deshacer, y dice qué fue. */
 	#act(said: string, change: () => void) {
@@ -518,6 +546,7 @@ class Fit {
 	}
 	/** Atiende lo que los bots han dicho y no se había atendido, también lo que dijeron con Fitelia cerrada. */
 	attend() {
+		if (this.still) return;
 		for (const one of this.data.team) {
 			const core = heart.bot(one.id);
 			if (core && core.name !== one.name) one.name = core.name;
@@ -591,7 +620,7 @@ class Fit {
 	#clocking = false;
 	/** Mira qué toca. Antes de hacerlo se apunta para la próxima: si hay otra Fitelia abierta, no lo hacen las dos. */
 	async clock() {
-		if (this.#clocking || this.phase !== 'ready' || heart.link !== 'open' || !this.data.jobs.some((one) => dueNow(one) !== 'no')) return;
+		if (this.still || this.#clocking || this.phase !== 'ready' || heart.link !== 'open' || !this.data.jobs.some((one) => dueNow(one) !== 'no')) return;
 		this.#clocking = true;
 		try {
 			if (!(await this.sync())) return;

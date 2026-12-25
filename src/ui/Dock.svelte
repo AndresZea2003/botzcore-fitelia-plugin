@@ -4,6 +4,7 @@
 	import { given } from '../shell/given.svelte';
 	import { at, page } from '../shell/route.svelte';
 	import Face from './Face.svelte';
+	import PlaceMenu from './PlaceMenu.svelte';
 	import { ways } from './ways';
 
 	// En la pantalla grande, las secciones a un lado, siempre a la vista.
@@ -19,6 +20,7 @@
 
 <aside class="dock" aria-label={given.name}>
 	<h2 class="score">{given.name}</h2>
+	<PlaceMenu />
 	<nav aria-label="Secciones">{#each ways as one (one.href)}{@render way(one.href, one.name, one.icon, one.href === '/equipo' ? many : 0)}{/each}
 		{#if fit.bots.length}<ul aria-label="Tus bots">{#each fit.bots.slice(0, 6) as one (one.id)}<li><a class="way bot" href={at(`/equipo?con=${one.id}`)}><Face bot={one.id} size={28} /><span class="fill">{one.name}</span></a></li>{/each}</ul>{/if}
 	</nav>
@@ -42,7 +44,7 @@
 		box-shadow: inset 0 0 0 1px var(--color-line);
 	}
 	h2 {
-		padding: 0.375rem 0.75rem 1rem;
+		padding: 0.375rem 0.75rem 0.75rem;
 		font-size: 1.625rem;
 	}
 	/* Con poca altura (un teléfono tumbado) se desliza, y el perfil sigue a la vista. */

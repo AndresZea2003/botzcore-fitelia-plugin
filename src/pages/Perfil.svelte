@@ -11,11 +11,14 @@
 	import { active } from '../fit/progress';
 	import { aims, labelOf, levels, places } from '../fit/types';
 	import { given, home, signIn } from '../shell/given.svelte';
+	import { sharing } from '../shell/people';
+	import { places as diaries } from '../shell/places.svelte';
 	import { renew } from '../shell/renew.svelte';
 	import license from '../art/LICENCIA.md?raw';
 	import About from '../ui/About.svelte';
 	import { aimArt } from '../ui/pictures';
 	import { looks, wearing } from '../ui/looks.svelte';
+	import PlaceMenu from '../ui/PlaceMenu.svelte';
 
 	const me = $derived(fit.me!);
 	let credits = $state(false);
@@ -51,6 +54,11 @@
 	</header>
 	<div class="pair">
 		<div class="stack">
+			{#if diaries.here}<section class="sheet box form">
+				<h2 class="part-title">Diario</h2>
+				<div class="actions"><PlaceMenu look="title" /></div>
+				<p class="quiet">{sharing(diaries.here)}</p>
+			</section>{/if}
 			<section class="sheet box form">
 				<TextField label="Nombre"><input class="settings-input" bind:value={me.name} maxlength="40" autocomplete="off" /></TextField>
 				<TextField label="Lo que buscas" group><Select bind:value={me.aim} options={aims} label="Lo que buscas" /></TextField>

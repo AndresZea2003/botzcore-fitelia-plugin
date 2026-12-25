@@ -1,6 +1,7 @@
 import { given } from './given.svelte.ts';
 import { heart } from './heart.svelte.ts';
 import { mark, most, pack, split, unpack } from './parts.ts';
+import { places } from './places.svelte.ts';
 
 // Lo que Fitelia guarda en botzcore, con los datos del entorno de la persona y en la máquina que los tiene: viaja con ellos y se ve igual
 // desde cualquier sitio. Va comprimido y partido (parts.ts) en dos juegos: se escribe entero en el que no se usa, se comprueba y solo entonces se dice
@@ -23,6 +24,8 @@ class Kept {
 		return !!given.kit?.machines().some((one) => one.keeps);
 	}
 	async #manifest(): Promise<Manifest | undefined | 'away'> {
+		// Nada se lee ni se escribe sin saber que se sigue en el mismo diario (places.svelte.ts).
+		await places.sure;
 		if (!this.near) return 'away';
 		let said = await given.kit!.kept.get(head);
 		// Que no lo dé puede ser que no lo haya, o que esa máquina no quiso contestar: se distingue guardando algo y volviéndolo a leer. Sin
@@ -73,6 +76,7 @@ class Kept {
 		// Guardar no avisa si falla: se vuelve a leer antes de darlo por bueno.
 		const back = await Promise.all(parts.map((_, at) => kit.kept.get(`${head}-${next.slot}-${at}`)));
 		if (back.join('') !== packed) return { refused: 'away' };
+		await places.sure;
 		await kit.kept.put(head, JSON.stringify(next));
 		const now = await this.#manifest();
 		return now && now !== 'away' && now.mark === next.mark ? { stamp: stampOf(now) } : { refused: 'away' };

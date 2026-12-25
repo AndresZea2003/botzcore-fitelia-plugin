@@ -1,0 +1,98 @@
+<script lang="ts">
+	import UserRound from '@lucide/svelte/icons/user-round';
+	import { fit } from '../fit/fit.svelte';
+	import { given } from '../shell/given.svelte';
+	import { at, page } from '../shell/route.svelte';
+	import { ways } from './ways';
+
+	// En la pantalla grande, las secciones a un lado, siempre a la vista.
+	const many = $derived(fit.unread);
+</script>
+
+{#snippet way(href: string, name: string, Icon: (typeof ways)[number]['icon'], n = 0)}
+	{@const current = page.url.pathname === href}
+	<a href={at(href)} class={['way', { current }]} aria-current={current ? 'page' : undefined}>
+		<Icon size={19} strokeWidth={1.75} /><span class="fill">{name}</span>{#if n}<span class="many figures">{n}</span>{/if}
+	</a>
+{/snippet}
+
+<aside class="dock" aria-label={given.name}>
+	<h2 class="score">{given.name}</h2>
+	<nav aria-label="Secciones">{#each ways as one (one.href)}{@render way(one.href, one.name, one.icon, one.href === '/equipo' ? many : 0)}{/each}</nav>
+	{@render way('/perfil', fit.me?.name || 'Perfil', UserRound)}
+</aside>
+
+<style>
+	.dock {
+		position: fixed;
+		top: calc(var(--under) + 0.75rem);
+		bottom: 0.75rem;
+		left: 0.75rem;
+		z-index: 20;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		width: 12.5rem;
+		padding: 0.75rem 0.5rem 0.5rem;
+		border-radius: var(--radius);
+		background-color: var(--surface);
+		box-shadow: inset 0 0 0 1px var(--color-line);
+	}
+	h2 {
+		padding: 0.375rem 0.75rem 1rem;
+		font-size: 1.625rem;
+	}
+	nav {
+		display: grid;
+		flex: 1;
+		align-content: start;
+		gap: 0.25rem;
+	}
+	.way {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		height: 2.75rem;
+		padding-inline: 0.75rem;
+		border-radius: var(--round-md);
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+		font-weight: 550;
+		outline-offset: -2px;
+		transition:
+			background-color 180ms var(--ease-fluid),
+			color 180ms var(--ease-fluid);
+
+		&:not(.current):hover {
+			background-color: color-mix(in oklab, var(--color-ink) 8%, transparent);
+			color: var(--color-ink);
+		}
+		&.current {
+			background-color: var(--color-line);
+			color: var(--color-ink);
+			font-weight: 650;
+		}
+		&:focus-visible {
+			outline: 2px solid var(--color-ink);
+		}
+	}
+	.fill {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.many {
+		display: grid;
+		place-items: center;
+		min-width: 1.25rem;
+		height: 1.25rem;
+		padding-inline: 0.3125rem;
+		border-radius: 999px;
+		background-color: var(--accent);
+		color: var(--on-accent);
+		font-size: 0.6875rem;
+		font-weight: 700;
+	}
+</style>

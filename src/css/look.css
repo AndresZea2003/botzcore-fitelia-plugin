@@ -1,0 +1,79 @@
+/*
+ * El aspecto de botzcore (@botzcore/ui), sin lo que es de la página entera y ya llega de ella por herencia: si es claro u oscuro, la
+ * altura de su barra (`--bar`, `--under`) y las esquinas que la persona haya elegido. Dicho aquí otra vez taparía lo suyo.
+ */
+@import '../../node_modules/@botzcore/ui/look/scrollbars.css';
+@import '../../node_modules/@botzcore/ui/look/tool.css';
+@import '../../node_modules/@botzcore/ui/button/button.css';
+@import '../../node_modules/@botzcore/ui/look/fold.css';
+@import '../../node_modules/@botzcore/ui/look/tip.css';
+@import '../../node_modules/@botzcore/ui/look/floating.css';
+@import '../../node_modules/@botzcore/ui/look/dialogs.css';
+@import '../../node_modules/@botzcore/ui/look/menu.css';
+@import '../../node_modules/@botzcore/ui/input/input.css';
+@import '../../node_modules/@botzcore/ui/parts/parts.css';
+@source '../../node_modules/@botzcore/ui';
+
+@theme {
+	/* The brand's greys: the favicon's tile and its symbol. */
+	--color-page: light-dark(#e9e9eb, #2b2b2f);
+	--color-ink: light-dark(#1f1f23, #e7e7ea);
+	--color-muted: light-dark(#6b6b74, #8e8e98);
+	/* The dark one is also what a browser tints its own edges with (src/app.html). */
+	--color-card: light-dark(#ffffff, #26262a);
+	--color-line: light-dark(rgb(31 31 35 / 0.1), rgb(231 231 234 / 0.09));
+	--color-line-strong: light-dark(rgb(31 31 35 / 0.2), rgb(231 231 234 / 0.2));
+	--color-problem: light-dark(#b4372d, #ee8d84);
+	/* What is well, and what is running short: with the problem, the three a state is told in. */
+	--color-good: light-dark(#2c9164, #3fb37f);
+	--color-warning: light-dark(#a8730f, #e0a43a);
+	/* Something is being worked by hand right now: a bot at its computer, or the person who took it from it. */
+	--color-acting: light-dark(#7650e0, #a687ff);
+	/* An address written out among words: told apart from them, as one is anywhere. */
+	--color-link: light-dark(#2459c7, #8fb4ff);
+
+	--ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+	/* A spring let go: a little past where it is going, and back. For what pops into place. */
+	--ease-spring: linear(
+		0, 0.007 1%, 0.025 1.9%, 0.06 3%, 0.115 4.2%, 0.191 5.7%, 0.287 7.3%, 0.399 9%, 0.521 10.9%, 0.646 12.9%,
+		0.766 15%, 0.876 17.2%, 0.969 19.6%, 1.041 22.1%, 1.091 24.6%, 1.118 27.3%, 1.126 30.1%, 1.119 33%, 1.1 36%,
+		1.076 39%, 1.05 42.2%, 1.026 45.5%, 1.007 48.8%, 0.994 52.3%, 0.987 55.8%, 0.984 59.4%, 0.985 63.1%,
+		0.988 66.9%, 0.992 70.8%, 0.996 74.7%, 0.999 78.7%, 1.001 82.8%, 1.002 87%, 1.002 91.3%, 1
+	);
+}
+
+:host {
+	display: block;
+	--measure: calc(42rem + (100% - 42rem) * var(--spread, 0));
+	--sheen: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.06));
+	--vignette: light-dark(rgb(31 31 35 / 0.1), rgb(0 0 0 / 0.4));
+	--view: 100dvh;
+	--dock: 15rem;
+	--side: 20rem;
+	--scrim: light-dark(rgb(31 31 35 / 0.3), rgb(0 0 0 / 0.5));
+	--round-md: calc(var(--radius) * 0.6);
+	--round-sm: calc(var(--radius) * 0.45);
+	--round-xs: calc(var(--radius) * 0.3);
+	--surface: color-mix(in oklab, var(--color-card) 88%, transparent);
+}
+.fitelia {
+	color: var(--color-ink);
+	font-family: var(--font-sans);
+	caret-color: var(--color-ink);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	-webkit-tap-highlight-color: transparent;
+	text-rendering: optimizeLegibility;
+}
+::selection {
+	background-color: color-mix(in oklab, var(--color-ink) 18%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

@@ -1,0 +1,150 @@
+<script lang="ts">
+	import { AccountView, Button, ConfirmButton, Segments, Select, Switch, TextField } from '@botzcore/ui';
+	import { theme } from '@botzcore/ui/look';
+	import Check from '@lucide/svelte/icons/check';
+	import Download from '@lucide/svelte/icons/download';
+	import { onMount } from 'svelte';
+	import { mine } from '../fit/account.svelte';
+	import { weekLetters, weekNames } from '../fit/days';
+	import { fit } from '../fit/fit.svelte';
+	import { aims, levels, places } from '../fit/types';
+	import { given, home, signIn } from '../shell/given.svelte';
+	import About from '../ui/About.svelte';
+	import { looks, wearing } from '../ui/looks.svelte';
+
+	const me = $derived(fit.me!);
+	onMount(() => void mine.load());
+	type Mode = 'system' | 'light' | 'dark';
+	let mode = $state<Mode>(theme.chosen() ?? 'system');
+	const modes = [{ value: 'system' as const, label: 'Automático' }, { value: 'light' as const, label: 'Claro' }, { value: 'dark' as const, label: 'Oscuro' }];
+	$effect(() => {
+		const follow = () => (mode = theme.chosen() ?? 'system');
+		addEventListener(theme.told, follow);
+		return () => removeEventListener(theme.told, follow);
+	});
+	function save() {
+		const { proposals: _, team: __, groups: ___, jobs: ____, ...own } = $state.snapshot(fit.data);
+		const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(own, null, '\t')], { type: 'application/json' })), download: `fitelia-${fit.today}.json` });
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+	}
+	const toggle = (day: number) => (me.days = me.days.includes(day) ? me.days.filter((one) => one !== day) : [...me.days, day].sort((a, b) => a - b));
+</script>
+
+<div class="scroll"><div class="page below">
+	<header class="head"><h1 class="page-title">{me.name || 'Tu perfil'}</h1></header>
+	<div class="pair">
+		<div class="stack">
+			<section class="sheet box form">
+				<TextField label="Nombre"><input class="settings-input" bind:value={me.name} maxlength="40" autocomplete="off" /></TextField>
+				<TextField label="Lo que buscas" group><Select bind:value={me.aim} options={aims} label="Lo que buscas" /></TextField>
+				<TextField label="Dónde entrenas" group><Select bind:value={me.place} options={places} label="Dónde entrenas" /></TextField>
+				<TextField label="Tu nivel" group><Select bind:value={me.level} options={levels} label="Tu nivel" /></TextField>
+				<TextField label="Días para entrenar" group><div class="week">{#each weekLetters as letter, day (day)}<button type="button" class="pick" aria-label={weekNames[day]} aria-pressed={me.days.includes(day)} onclick={() => toggle(day)}>{letter}</button>{/each}</div></TextField>
+			</section>
+			<section class="sheet box form">
+				<div class="line"><Switch bind:checked={me.gentle}>Ir suave</Switch></div>
+				<TextField label="Algo que tus bots deban saber"><textarea class="settings-input" rows="2" maxlength="300" bind:value={me.cares} placeholder="No como lácteos, me molesta una rodilla…"></textarea></TextField>
+			</section>
+		</div>
+		<div class="stack">
+			<section class="sheet box"><h2 class="part-title title">Calorías y peso</h2><About bind:me={() => me, (to) => (fit.data.me = to)} bind:shows={fit.data.shows} bind:kg={() => fit.kg, (to) => (to ? fit.weigh(to) : undefined)} /></section>
+			<section class="sheet box form">
+				<fieldset><legend class="part-title title">Aspecto</legend>
+					<div class="looks">{#each looks as one (one.value)}{@const { page, sun, line, card, accent } = one.shown}
+						<label><input type="radio" name="tematica" checked={wearing.worn === one.value} onchange={() => (wearing.worn = one.value)} /><span class="shown" aria-hidden="true" style:--p={page} style:--c={sun} style:--l={line} style:--k={card} style:--a={accent}><i class="sun"><b></b></i><i></i><i class="button"></i></span><span class="name">{one.label}{#if wearing.worn === one.value}<Check size={15} strokeWidth={2.5} />{/if}</span></label>
+					{/each}</div>
+				</fieldset>
+				<Segments bind:value={() => mode, (to) => ((mode = to), theme.wear(to === 'system' ? undefined : to))} options={modes} label="Claro u oscuro" />
+				<div class="line"><Switch bind:checked={wearing.drawn}>Dibujitos en los chats</Switch></div>
+				<div class="line"><Switch bind:checked={wearing.clear}>Barra de cristal en el teléfono</Switch></div>
+			</section>
+			<section class="sheet box form"><h2 class="part-title">Tu cuenta de botzcore</h2>
+				{#if mine.email}<AccountView email={mine.email} owner={mine.owner} since={mine.since} stats={[{ label: 'Entrenos hechos', value: fit.data.sessions.length }, { label: 'Bots en tu equipo', value: fit.bots.length }]} passkeys={mine.passkeys} sessions={mine.sessions} stale={mine.stale} problem={mine.problem} declined={mine.declined} onaddpasskey={mine.canAdd ? mine.addPasskey : undefined} onremovepasskey={mine.removePasskey} onclose={mine.close} oncloseothers={mine.closeOthers} onagain={async () => signIn()} /><p class="quiet">Lo que cambies aquí cambia en todo botzcore.</p>
+				{:else}<p class="quiet">Entras con tu cuenta de botzcore, y allí se cambia.</p><div class="actions"><Button look="bordered" label="Abrir botzcore" onclick={home} /></div>{/if}
+			</section>
+			<section class="sheet box form">
+				<p class="quiet">Tus datos se guardan en tu botzcore. {given.name} da ideas y cuentas aproximadas: no reemplaza a un médico ni a un nutricionista.</p>
+				<div class="actions"><Button look="bordered" icon={Download} label="Descargar mis datos" onclick={save} /><ConfirmButton label="Borrar todo" asked="¿Borrarlo para siempre?" tone="danger" onconfirm={() => fit.wipe()} /></div>
+			</section>
+		</div>
+	</div>
+</div></div>
+
+<style>
+	.title {
+		margin-bottom: 0.875rem;
+	}
+	.line {
+		font-weight: 550;
+	}
+	textarea {
+		height: auto;
+		padding-block: 0.5rem;
+		resize: vertical;
+	}
+	.looks {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.75rem;
+	}
+	label:has(> .shown) {
+		cursor: pointer;
+
+		& input {
+			position: absolute;
+			opacity: 0;
+			pointer-events: none;
+		}
+	}
+	/* La temática en pequeño: su sol, una tarjeta y su botón. */
+	.shown {
+		display: grid;
+		align-content: center;
+		gap: 0.375rem;
+		height: 7.5rem;
+		padding: 0.625rem;
+		border-radius: var(--round-md);
+		background-color: var(--p);
+		box-shadow: 0 0 0 1px var(--color-line-strong);
+
+		& i {
+			display: block;
+			height: 1rem;
+			border-radius: 0.25rem;
+			background-color: var(--k);
+		}
+		& .sun {
+			display: grid;
+			place-items: center;
+			height: 3.25rem;
+			background-color: var(--c);
+			box-shadow: inset 0 0 0 1px var(--l);
+		}
+		& b {
+			width: 1.75rem;
+			height: 1.75rem;
+			border: 4px dotted var(--l);
+			border-radius: 50%;
+		}
+		& .button {
+			border-radius: 999px;
+			background-color: var(--a);
+		}
+	}
+	input:checked + .shown {
+		box-shadow: 0 0 0 2.5px var(--mark);
+	}
+	input:focus-visible + .shown {
+		outline: 2px solid var(--color-ink);
+		outline-offset: 4px;
+	}
+	.name {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.375rem;
+		margin-top: 0.5rem;
+		font-weight: 550;
+	}
+</style>

@@ -1,0 +1,246 @@
+/* Lo que se repite en las pantallas: la página que se desliza, su cabecera, las tarjetas y las filas. */
+.scroll {
+	height: 100%;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.page {
+	max-width: 68rem;
+	margin-inline: auto;
+	padding: 1.75rem 1.5rem 4rem;
+}
+.page.narrow {
+	max-width: 42rem;
+}
+.head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	min-height: 2.75rem;
+	margin-bottom: 1rem;
+
+	& > div {
+		min-width: 0;
+	}
+}
+.stack {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	gap: 1rem;
+}
+.pair {
+	display: grid;
+	gap: 1rem;
+
+	& > * {
+		min-width: 0;
+	}
+}
+@media (width >= 60rem) {
+	.pair {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.pair > .wide {
+		grid-column: 1 / -1;
+	}
+}
+.box {
+	padding: 1.125rem;
+
+	& > header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		min-height: 1.75rem;
+		margin-bottom: 0.75rem;
+	}
+}
+/* Filas que llevan a algo. */
+.rows {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+
+	& > li + li {
+		border-top: 1px solid var(--color-line);
+	}
+}
+.row {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: 100%;
+	min-height: 3.5rem;
+	padding-block: 0.375rem;
+	text-align: left;
+
+	& > .fill {
+		display: grid;
+		flex: 1;
+		min-width: 0;
+		text-align: left;
+	}
+	& strong {
+		font-weight: 600;
+	}
+}
+:is(a, button).row,
+.press {
+	cursor: pointer;
+	border-radius: var(--round-md);
+	outline-offset: 2px;
+	transition:
+		background-color 180ms var(--ease-fluid),
+		transform 180ms var(--ease-fluid);
+
+	&:focus-visible {
+		outline: 2px solid var(--color-ink);
+	}
+	&:active {
+		transform: scale(0.985);
+	}
+}
+.hidden-words {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1rem;
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+/* Una de varias, para tocarla con el dedo. */
+.pick {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 2.75rem;
+	padding: 0.375rem 0.875rem;
+	border-radius: var(--round-md);
+	background-color: var(--color-card);
+	box-shadow: inset 0 0 0 1px var(--color-line-strong);
+	font-size: 0.9375rem;
+	font-weight: 550;
+	line-height: 1.25rem;
+	text-align: center;
+	cursor: pointer;
+	outline-offset: 2px;
+	transition:
+		background-color 160ms var(--ease-fluid),
+		color 160ms var(--ease-fluid),
+		transform 160ms var(--ease-fluid);
+
+	@media (hover: hover) {
+		&:not([aria-pressed='true'], [aria-checked='true']):hover {
+			background-color: color-mix(in oklab, var(--color-ink) 6%, var(--color-card));
+		}
+	}
+	&:is([aria-pressed='true'], [aria-checked='true']) {
+		background-color: var(--done);
+		box-shadow: none;
+		color: var(--on-done);
+	}
+	&:active {
+		transform: scale(0.97);
+	}
+	&:focus-visible {
+		outline: 2px solid var(--color-ink);
+	}
+}
+.picks {
+	display: grid;
+	flex: 1;
+	width: 100%;
+	grid-template-columns: repeat(var(--across, 2), minmax(0, 1fr));
+	gap: 0.5rem;
+}
+.settings-button {
+	justify-content: center;
+}
+.week {
+	display: grid;
+	flex: 1;
+	width: 100%;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 0.375rem;
+
+	& .pick {
+		padding-inline: 0;
+	}
+}
+/* El botón grande de una pantalla. */
+.big {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	width: 100%;
+	min-height: 3.5rem;
+	padding: 0.5rem 1.25rem;
+	border-radius: 999px;
+	background-color: var(--accent);
+	color: var(--on-accent);
+	font-family: var(--title-face);
+	font-size: 1.125rem;
+	font-weight: 700;
+	cursor: pointer;
+	outline-offset: 3px;
+	transition:
+		transform 180ms var(--ease-fluid),
+		background-color 180ms var(--ease-fluid);
+
+	@media (hover: hover) {
+		&:hover:not(:disabled) {
+			background-color: color-mix(in oklab, var(--accent) 88%, var(--color-ink));
+		}
+	}
+	&:active:not(:disabled) {
+		transform: scale(0.975);
+	}
+	&:focus-visible {
+		outline: 3px solid var(--color-ink);
+	}
+	&:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	&.calm {
+		background-color: color-mix(in oklab, var(--color-ink) 9%, transparent);
+		color: var(--color-ink);
+	}
+}
+@media (width < 48rem) {
+	.head {
+		margin-bottom: 0.875rem;
+	}
+	.stack,
+	.pair {
+		gap: 0.75rem;
+	}
+	.page.with-foot {
+		padding-bottom: calc(var(--over-foot) + 4.5rem) !important;
+	}
+	:host .settings-button {
+		border-radius: 999px;
+		padding-inline: 1.125rem;
+	}
+}
+/* Enviar, del color de lo que se pulsa: lo de dentro (@botzcore/ui) lo rellena de tinta con `::before`. */
+:host .chat-entry .send:not([aria-disabled='true']) {
+	color: var(--on-accent);
+
+	&::before {
+		background-color: var(--accent);
+	}
+}

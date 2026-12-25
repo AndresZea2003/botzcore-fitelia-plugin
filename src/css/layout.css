@@ -1,0 +1,108 @@
+/*
+ * La hoja de estilos de la página: Tailwind y, encima, el aspecto de botzcore (@botzcore/ui), igual que en las demás apps de botzcore.
+ * Es la temática «botzcore»: aquí no se inventa ningún color, radio ni sombra, salvo lo del sol y lo de los chats (abajo). La otra,
+ * encima de esta, está en sol.css.
+ */
+@import 'tailwindcss';
+@import './look.css';
+@import '../ui/inbox.css';
+@import '../ui/chat.css';
+@import './common.css';
+@import './phone.css';
+@import './sol.css';
+
+@theme {
+	--font-sans: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+}
+
+:host(:not([data-look='botzcore'])[data-fitelia='pagina']) main {
+	background-color: var(--color-page);
+}
+
+:host {
+	/* Lo de los chats: su fondo y sus dibujitos, lo que dice cada lado y lo que está sin leer. */
+	--wall: light-dark(#ececee, #1c1c1f);
+	--doodle: light-dark(rgb(31 31 35 / 0.09), rgb(231 231 234 / 0.07));
+	--theirs: light-dark(#ffffff, #2f2f34);
+	--ours: light-dark(#dcdce1, #45454d);
+	--bubble: 0.625rem;
+	--accent: var(--color-ink);
+	--on-accent: light-dark(#ffffff, #1f1f23);
+
+	/* El sol: su fondo, el disco, las rayas finas, lo escrito encima y los rayos encendidos y apagados. */
+	--sun: var(--color-card);
+	--sun-deep: light-dark(#f3f3f5, #2d2d32);
+	--sun-line: light-dark(rgb(31 31 35 / 0.16), rgb(231 231 234 / 0.16));
+	--sun-disc: light-dark(#f3f3f5, #2d2d32);
+	--sun-load: var(--color-ink);
+	--on-sun: var(--color-ink);
+	--on-sun-quiet: light-dark(#585861, #a2a2ac);
+	--ring: light-dark(#1f1f23, #e7e7ea);
+	--ring-rest: light-dark(rgb(31 31 35 / 0.13), rgb(231 231 234 / 0.15));
+
+	/* Lo hecho, en cualquier parte, y el color de los datos de un gráfico. */
+	--done: light-dark(#1f1f23, #e7e7ea);
+	--on-done: light-dark(#ffffff, #1f1f23);
+	/* Lo mismo, cuando es una raya o una letra. */
+	--mark: var(--done);
+	--data: light-dark(#55555f, #a3a3ae);
+	/* Los datos que acompañan al que se mira. */
+	--data-soft: light-dark(#9d9da6, #6c6c76);
+	--data-rest: light-dark(#d5d5da, #45454c);
+	--title-face: var(--font-sans);
+}
+/* Hay letra pequeña puesta directamente sobre el papel, que oscurece el fondo: el gris de botzcore, un punto más firme. */
+:host([data-look='botzcore']) main {
+	--color-muted: light-dark(#585861, #a2a2ac);
+}
+
+/* Lo que descansa sobre la página: una tarjeta como la de un mensaje de botzcore. */
+.sheet {
+	border-radius: var(--radius);
+	background-color: var(--surface);
+	box-shadow:
+		inset 0 0 0 1px var(--color-line),
+		inset 0 1px 0 var(--sheen),
+		0 1px 2px rgb(0 0 0 / 0.04),
+		0 8px 24px -16px rgb(0 0 0 / 0.25);
+}
+.quiet {
+	color: var(--color-muted);
+	font-size: 0.8125rem;
+	line-height: 1.25rem;
+}
+.late {
+	color: var(--color-problem);
+	font-size: 0.875rem;
+}
+.figures {
+	font-variant-numeric: tabular-nums;
+}
+.cut {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.page-title {
+	font-family: var(--title-face);
+	font-size: 1.625rem;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 2rem;
+	text-wrap: balance;
+}
+.part-title {
+	font-size: 1rem;
+	font-weight: 650;
+	letter-spacing: -0.01em;
+	line-height: 1.375rem;
+}
+/* Una cifra grande. */
+.score {
+	font-family: var(--title-face);
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1;
+}

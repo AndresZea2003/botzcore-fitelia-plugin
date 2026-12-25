@@ -1,0 +1,47 @@
+# botzcore-fitelia-plugin
+
+Fitelia: rutinas, calorías y hábitos dentro de botzcore, con los bots de la persona como equipo. Es un plugin de botzcore como cualquier
+otro: se añade por su enlace, se enciende, y tiene su página en `/plugin/fitelia`.
+
+## Qué es de verdad
+
+- **Rutinas y entreno.** Se arman, se cambian y se entrenan a pantalla completa, con series, peso y descanso. Si la página se cierra a
+  medias, se sigue donde iba. Al acabar sin esfuerzo, ofrece subir un poco la próxima vez.
+- **Calorías.** Al escribir «2 arepas con queso» se reconocen los alimentos de una lista propia (`src/fit/foods.ts`) y se suman, sin bot ni
+  conexión. Son porciones caseras y valores aproximados; todo se puede corregir. Se pueden apagar, igual que el peso.
+- **Cuánto comer al día** se estima con Mifflin-St Jeor y la actividad que se dice (`src/fit/sums.ts`), con un mínimo del que no baja.
+- **Los bots.** Son los de la persona en botzcore, cada uno con una conversación llamada «Fitelia». Pueden proponer rutinas, comidas,
+  hábitos y metas (`src/fit/pact.ts`); nada cambia hasta que se aprueba.
+- **Chats, grupos y llamadas.** En un grupo contestan todos, o solo a quien se nombre con «@». En una llamada se habla con uno o con el
+  grupo: lo que se dice llega al bot de verdad y queda escrito en el chat. Mientras se entrena, sabe por qué ejercicio se va. La voz y
+  el oído son los del navegador (`src/ui/call.svelte.ts`); sin micrófono se puede escribir.
+- **La pantalla de un bot**, junto a su chat, para mirarla, tomar el control y devolverla.
+- **Tareas programadas** (`src/fit/jobs.ts`). Solo se hacen con Fitelia abierta; si estaba cerrada, al abrirla, hasta tres horas después.
+- **Los datos.** Se guardan con `kit.kept`, en la máquina que tiene los de botzcore. El entreno a medias, en el navegador.
+
+## Cómo se ve
+
+El amarillo manda y el sol cuenta el día: cada rayo es algo hecho (`src/ui/Ring.svelte`). Los colores están en `src/css/sol.css`; en
+Perfil se puede cambiar a la temática `botzcore`, y a claro u oscuro.
+
+## Con cuidado
+
+No diagnostica. No hay calorías ni peso para menores de 18 ni para quien pide ir suave; no se aceptan metas de peso por debajo de lo
+saludable; ante un dolor fuerte, un embarazo o una mala relación con la comida se remite a un profesional (`src/fit/care.ts`).
+
+## Qué no hace
+
+No se conecta a relojes ni a otras apps, no lee códigos de barras, no saca calorías de una foto por su cuenta (se le puede mandar a un bot) y no avisa con la página cerrada.
+
+## Trabajar en ella
+
+```
+bun install
+bun run build && bun run arnes   # http://127.0.0.1:5195/plugin/fitelia?datos=ejemplo, con un botzcore de mentira
+bun run dev                      # el enlace que se añade en un botzcore local
+bun run check                    # tipos, pruebas, compilación y plugin.json
+bun run pack                     # lo que se publica, en dist/
+```
+
+El nombre que se lee está solo en `plugin.json` (`name`). El `id` da la dirección y es por lo que botzcore guarda los datos: cambiarlo
+después de publicar es empezar de cero.

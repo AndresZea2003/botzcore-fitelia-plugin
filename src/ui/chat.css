@@ -280,26 +280,6 @@
 			background-color: var(--ground);
 		}
 	}
-	/* Donde se escribe, con lo demás que se puede enviar a su lado. */
-	.writes {
-		display: flex;
-		align-items: flex-end;
-		gap: 0.375rem;
-
-		& > .chat-entry {
-			flex: 1;
-			min-width: 0;
-		}
-		& > .bring {
-			flex: none;
-			width: 2.5rem;
-			height: 2.5rem;
-			margin-bottom: 0.1875rem;
-			border-radius: 50%;
-			background-color: var(--surface);
-			color: var(--color-ink);
-		}
-	}
 	.words {
 		display: flow-root;
 		overflow-wrap: anywhere;

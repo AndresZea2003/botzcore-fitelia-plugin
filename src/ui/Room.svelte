@@ -26,6 +26,7 @@
 	import Face from './Face.svelte';
 	import Faces from './Faces.svelte';
 	import Files from './Files.svelte';
+	import { lending } from './lending';
 	import { lens } from './lens';
 	import Mentions from './Mentions.svelte';
 	import { near } from './near';
@@ -147,6 +148,14 @@
 		text = '';
 		files = [];
 	}
+	/** Lo que pidió el bot al que se le está activando su navegador. */
+	let lent = $state<string>();
+	async function lend(line: string) {
+		lent = line;
+		const why = await fit.lend(room.id, line);
+		lent = undefined;
+		if (why) shell.tell(why);
+	}
 	/** Con Intro o con el botón, que envía el formulario: mandar lo escrito o, si está en ello, pararlo. */
 	const enter = () => (now ? void fit.hush(room.id) : send());
 
@@ -217,6 +226,12 @@
 											<div class={['words', { rich: one.by !== 'yo' }]}>{#if one.by === 'yo'}{bare ? '' : called(one.text)}{:else}<Markdown text={called(one.text)} />{/if}<span class="meta figures">{#if one.spoken}<span role="img" aria-label="Dicho en una llamada" title="Dicho en una llamada"><AudioLines size={13} strokeWidth={2} /></span>{/if}<time datetime={new Date(one.at).toISOString()}>{hour(one.at)}</time></span></div>
 											{#if one.pointed}<p class="quiet">Te dejó {one.pointed.length === 1 ? `«${one.pointed[0].name}»` : `${one.pointed.length} archivos`} en botzcore.</p>{/if}
 											{#each one.offers as offer (offer.id)}<div class="offered"><Proposal {offer} bare /></div>{/each}
+											{#if one.screen && (!now || lent === one.id)}
+												<div class="lend">
+													<p>{lending(fit.nameOf(one.by))}</p>
+													<Button look="primary" icon={AppWindow} label={lent === one.id ? 'Activando…' : 'Activar y continuar'} disabled={!!lent || !fit.bot(one.by)?.here} onclick={() => void lend(one.id)} />
+												</div>
+											{/if}
 											<div class="acts"><button type="button" class="tool" aria-haspopup="menu" aria-label="Opciones del mensaje" title="Opciones del mensaje" onclick={menuHere}><EllipsisVertical size={15} strokeWidth={2} /></button></div>
 										</div>
 									</div>
@@ -232,7 +247,7 @@
 				{:else if now}<p class="day busy" role="status"><Face bot={now.bot} size={22} live />{room.name ? `${fit.nameOf(now.bot)}: ` : ''}{now.words}…</p>{/if}
 				{#if trouble && !now}<Notice tone="warn">{trouble}{#snippet actions()}<Button look="bordered" size="small" label="Abrir botzcore" onclick={home} />{/snippet}</Notice>
 				{:else if far}<Notice tone="warn">botzcore no contesta ahora, así que {title} no puede responder. Lo demás de {given.name} sigue funcionando.</Notice>
-				{:else if !now && able}<div class="quick">{#if about}<span class="chip about">{about.name}</span>{/if}{#each asks as one (one)}<button type="button" class="chip" onclick={() => send(one)}>{one}</button>{/each}</div>{/if}
+				{:else if !now && able && !lines.at(-1)?.screen}<div class="quick">{#if about}<span class="chip about">{about.name}</span>{/if}{#each asks as one (one)}<button type="button" class="chip" onclick={() => send(one)}>{one}</button>{/each}</div>{/if}
 			</div>
 		</div>
 			{/snippet}
@@ -274,6 +289,24 @@
 	.offered {
 		width: min(24rem, 100%);
 		margin-block: 0.5rem 0.25rem;
+	}
+	/* El ancho lo pone la burbuja: así el aviso no la estira ni se sale de ella. */
+	.bubble:has(> .lend) {
+		width: min(25.5rem, 100%);
+	}
+	.lend {
+		display: grid;
+		gap: 0.75rem;
+		margin-block: 0.625rem 0.375rem;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--color-line);
+		font-size: 0.8125rem;
+		line-height: 1.25rem;
+
+		& p {
+			color: var(--color-muted);
+			text-wrap: pretty;
+		}
 	}
 	/* Las opciones, al lado del mensaje: encima taparían lo que el bot propone. */
 	.acts {

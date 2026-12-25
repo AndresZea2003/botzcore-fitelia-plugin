@@ -19,7 +19,7 @@ const cut = (text: string, most: number) => (text.length > most ? `${text.slice(
 const short = (id: string) => id.slice(0, 8);
 
 /** De qué va lo que se pide, si va de algo: una rutina que cambiar o una comida que estimar. */
-export type Mark = { routine?: string; meal?: string; /** Dicho en una llamada. */ spoken?: boolean; /** Lo pide una tarea programada. */ job?: string; /** En un grupo, lo dicho de una vez a varios: el mismo para todos. */ turn?: string };
+export type Mark = { routine?: string; meal?: string; /** Dicho en una llamada. */ spoken?: boolean; /** Lo pide una tarea programada. */ job?: string; /** Se le acaba de dar su navegador. */ lent?: boolean; /** En un grupo, lo dicho de una vez a varios: el mismo para todos. */ turn?: string };
 
 const stepShape = '{"ejercicio":"nombre","series":3,"repeticiones":10,"kg":0,"descanso":60} (o "segundos" en vez de "repeticiones")';
 const shapes = (craft: Craft, food: boolean): string[] => [
@@ -45,6 +45,7 @@ export function compose(text: string, data: Data, craft: Craft, mark: Mark = {},
 	const lines: string[] = [JSON.stringify(mark), 'Esto lo añade Fitelia, la app con la que esta persona entrena y se cuida; ella no lo ve. Contesta a lo de arriba en español, en corto, con cariño y palabras sencillas, sin mencionar este bloque ni los ids.', ...safety, ...more];
 	if (mark.spoken) lines.push('Esto es una llamada: lo que contestes se dice en voz alta. Contesta en una o dos frases, hablando, sin listas, símbolos ni enlaces.');
 	if (mark.job) lines.push('Esto no lo escribe ahora: lo dejó programado para esta hora. Haz lo que pide y cuéntaselo en corto.');
+	if (mark.lent) lines.push('La persona acaba de activarte tu escritorio privado, que es donde está tu navegador. Continúa la tarea pendiente.');
 	if (care) lines.push(`Lo que acaba de decir suena a algo para un profesional («${care.title}»): Fitelia ya se lo dijo. Acompaña eso y no propongas nada.`);
 	else {
 		lines.push(`Si procede cambiar o anotar algo, acaba tu respuesta con un único bloque que empiece por ${fence}fitelia y lleve una lista JSON con estos formatos, y no repitas en el texto lo que va dentro. Es una propuesta que ella aprueba: no digas que ya está hecho. Si solo hay que contestar, no pongas bloque.`, ...shapes(craft, shows.food && canCount(me)));
@@ -119,10 +120,16 @@ export function heardFrom(text: string): { text: string; mark: Mark } {
 	}
 	return { text: text.slice(0, at).trim(), mark };
 }
+/** Las líneas con que un bot de botzcore le habla a la app, y no a la persona. */
+const signs = /^[ \t]*<!--botz:[\w:-]+-->[ \t]*$/gm;
+/** Si termina pidiendo que se le active su navegador: así lo dicen los bots de botzcore, y solo la persona se lo da. */
+export const wantsScreen = (text: string): boolean => /(^|\n)[ \t]*<!--botz:desktop-->\s*$/.test(text);
+/** Lo que se le dice, de parte de la persona, cuando ya lo tiene. */
+export const given = 'Ya tienes tu navegador. Sigue con lo que te pedí.';
 /** Lo que dijo un bot, sin el bloque; también mientras lo está escribiendo. */
 export function plainly(text: string, live = false): string {
-	const bare = text.replace(blocks, '').replace(/```fitelia(?![-\w])[\s\S]*$/, '').replace(inside, '');
-	return (live ? bare.replace(/\n*`{1,3}(c(a(n(c(ha?)?)?)?)?)?$/, '') : bare).trim();
+	const bare = text.replace(blocks, '').replace(/```fitelia(?![-\w])[\s\S]*$/, '').replace(inside, '').replace(signs, '').replace(/\n{3,}/g, '\n\n');
+	return (live ? bare.replace(/(^|\n)[ \t]*<(!(-(-[^\n]*)?)?)?$/, '').replace(/\n*`{1,3}(c(a(n(c(ha?)?)?)?)?)?$/, '') : bare).trim();
 }
 
 type Loose = Record<string, unknown>;

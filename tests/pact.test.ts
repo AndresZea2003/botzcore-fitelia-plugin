@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { among, compose, heardFrom, offered, passed, plainly } from '../src/fit/pact.ts';
+import { among, compose, given, heardFrom, offered, passed, plainly, wantsScreen } from '../src/fit/pact.ts';
 import { blank, type Data } from '../src/fit/types.ts';
 
 const year = new Date().getFullYear();
@@ -42,6 +42,27 @@ test('lo que dice se lee sin el bloque, también a medio escribir', () => {
 	expect(plainly('Listo.\n\n``', true)).toBe('Listo.');
 	expect(plainly('Listo.\n\n```canc', true)).toBe('Listo.');
 	expect(plainly('Listo.\n```fitelia\n[{"hace":', true)).toBe('Listo.');
+});
+test('pedir el navegador se entiende, y esa línea no se lee', () => {
+	const asks = 'Para eso necesito mi navegador.\n\n<!--botz:desktop-->';
+	expect(wantsScreen(asks)).toBe(true);
+	expect(wantsScreen(`${asks}\r\n`)).toBe(true);
+	expect(plainly(asks)).toBe('Para eso necesito mi navegador.');
+	// Solo si es lo último, y en su propia línea.
+	expect(wantsScreen(`${asks}\nY otra cosa.`)).toBe(false);
+	expect(wantsScreen('Se escribe así: <!--botz:desktop-->')).toBe(false);
+	expect(plainly('Elige:\n<!--botz:single:1-->\n- Correr\n- Nadar')).toBe('Elige:\n\n- Correr\n- Nadar');
+});
+test('mientras lo escribe, esa línea tampoco asoma', () => {
+	const whole = 'Lo necesito.\n\n<!--botz:desktop-->';
+	for (let at = 12; at <= whole.length; at++) expect(plainly(whole.slice(0, at), true)).toBe('Lo necesito.');
+	expect(plainly('Haz 3 < 5 series', true)).toBe('Haz 3 < 5 series');
+});
+test('al dárselo se le dice que siga, y a la persona solo se le ve lo suyo', () => {
+	const sent = compose(given, data(), 'entreno', { routine: 'rutina-uno', lent: true });
+	expect(sent).toContain('Continúa la tarea pendiente');
+	expect(heardFrom(sent)).toEqual({ text: given, mark: { routine: 'rutina-uno', lent: true } });
+	expect(compose('hola', data(), 'entreno')).not.toContain('escritorio privado');
 });
 test('una rutina se acepta dentro de lo prudente', () => {
 	const [one] = offered(say([{ hace: 'rutina', nombre: 'Fuerte', dias: ['Lunes', 'miercoles', 'nunca'], ejercicios: [{ ejercicio: 'Remo con mancuerna', series: 50, repeticiones: 900, kg: 9999, descanso: -4 }, { ejercicio: 'Plancha', repeticiones: 10 }, { ejercicio: 'Baile' , segundos: 60 }, {}, 'no'] }]), from, data());

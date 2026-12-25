@@ -90,7 +90,7 @@
 						<span class="gap"></span>
 						{#if beside}<button type="button" class="tool" aria-label="Cerrar la pantalla" title="Cerrar la pantalla" onclick={() => see()}><X size={18} strokeWidth={1.75} /></button>{/if}
 					</header>
-					{#key seen.id}<Drive bot={seen} />{/key}
+					{#key `${open.id}/${seen.id}`}<Drive bot={seen} room={open.id} />{/key}
 				</div></div>
 			{/if}
 		{:else if !phone && !fit.bots.length}<div class="open nobody"><Avatar avatar={{ ...defaultLook, shape: 'orb', tint: 'ember' }} size={120} seed={3} watch playful quiet /><p class="part-title">Suma tu primer bot</p><p class="quiet">Hablas con él y te propone cambios. Tú decides cuáles.</p></div>{/if}

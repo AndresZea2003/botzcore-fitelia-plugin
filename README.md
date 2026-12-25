@@ -15,7 +15,9 @@ otro: se añade por su enlace, se enciende, y tiene su página en `/plugin/fitel
 - **Chats, grupos y llamadas.** En un grupo contestan todos, o solo a quien se nombre con «@». En una llamada se habla con uno o con el
   grupo: lo que se dice llega al bot de verdad y queda escrito en el chat. Mientras se entrena, sabe por qué ejercicio se va. La voz y
   el oído son los del navegador (`src/ui/call.svelte.ts`); sin micrófono se puede escribir.
-- **La pantalla de un bot**, junto a su chat, para mirarla, tomar el control y devolverla.
+- **La pantalla de un bot**, junto a su chat, para mirarla, tomar el control y devolverla. Un bot no tiene navegador hasta que la persona se lo
+  activa: si lo necesita, lo pide en el chat (`wantsScreen` en `src/fit/pact.ts`) y ahí mismo se le da. Está en la máquina en que contesta
+  (`machineOf` en `src/shell/heart.svelte.ts`).
 - **Tareas programadas** (`src/fit/jobs.ts`). Solo se hacen con Fitelia abierta; si estaba cerrada, al abrirla, hasta tres horas después.
 - **Los datos.** Se guardan con `kit.kept`, en la máquina que tiene los de botzcore. El entreno a medias, en el navegador.
 

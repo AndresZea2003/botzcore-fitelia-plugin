@@ -1,5 +1,5 @@
 // Un motor de mentira con la misma forma que el que reparte botzcore en /client.js. Lo que contestan estos bots está escrito aquí.
-type Bot = { id: string; name: string; created: number; rules: string; look?: string | null };
+type Bot = { id: string; name: string; created: number; rules: string; look?: string | null; machine?: string | null };
 type Attached = { id: string; name: string; kind: string; size: number };
 type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; files?: Attached[] };
 type Known = { link: string; why?: string; bots: Bot[]; listed: boolean };
@@ -7,7 +7,11 @@ type Session = { id: string; bot: string; name: string | null; spoken: Said[] };
 const read = <T>(name: string, or: T): T => JSON.parse(localStorage.getItem(`arnes:${name}`) ?? 'null') ?? or;
 const write = (name: string, value: unknown) => localStorage.setItem(`arnes:${name}`, JSON.stringify(value));
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+// `motor`: fuera, callado o lento; y para el navegador de los bots: otra (contestan en otra máquina, con navegador y mini PC), sola (en otra
+// que está apagada), instalando (la suya aún lo instala) y ocupado (no se puede encender ahora).
 const mode = () => sessionStorage.motor ?? '';
+/** Los bots a los que la persona les dio su navegador. Ninguno, hasta que lo hace: así es en botzcore. */
+const assigned = () => read<string[]>('navegadores', []);
 
 export const here = () => ({ at: 'aqui' });
 export const unknown = (): Known => ({ link: 'reaching', bots: [], listed: false });
@@ -15,6 +19,12 @@ export const unknown = (): Known => ({ link: 'reaching', bots: [], listed: false
 const block = (what: unknown) => `\n\n\`\`\`fitelia\n${JSON.stringify(what)}\n\`\`\``;
 function answer(said: string, bot: Bot, files: Attached[], bots: Bot[]): string {
 	const words = said.split('\n')[0].toLowerCase();
+	// Como los de botzcore: sin navegador, lo piden con esa línea al final, y solo se enteran de que lo tienen cuando se les dice.
+	if (/\babre\b|página|navegador/.test(words) && (!said.includes('Hablas en un grupo') || bot.id === 'bot-rayo')) {
+		if (!assigned().includes(bot.id)) return 'Para abrir esa página necesito mi navegador.\n\n<!--botz:desktop-->';
+		pages.add(bot.id);
+		return said.includes('Continúa la tarea pendiente') ? 'Ya abrí la página que me pediste.' : 'Ya la abrí. Mírala en mi pantalla.';
+	}
 	if (said.includes('Esto es una llamada')) {
 		if (said.includes('suena a algo para un profesional')) return 'Para ahí. Lo mejor es que te vea un médico.';
 		const doing = said.match(/Ahora mismo está entrenando «(.+?)», ejercicio (\d+) de (\d+): (.+?), (\d+) de (\d+) series/);
@@ -38,7 +48,13 @@ function answer(said: string, bot: Bot, files: Attached[], bots: Bot[]): string 
 	return `Empecemos con algo pequeño.${block([{ hace: 'habito', nombre: 'Acostarme antes de las 11', cuanto: 1, unidad: 'vez', dias: ['lunes', 'martes', 'miércoles', 'jueves', 'viernes'] }])}`;
 }
 
+/** Los que ya abrieron algo en su navegador: hasta entonces está en blanco. */
+const pages = new Set<string>();
+
 export class Engine {
+	readonly far: boolean;
+	get both() { return this.far; }
+	get desktopSetup() { return mode() === 'instalando' ? 'installing' : 'ready'; }
 	known: Known;
 	heard: (told: Record<string, unknown>) => void;
 	#stops = new Set<string>();
@@ -56,19 +72,31 @@ export class Engine {
 
 	// La pantalla de un bot: una página dibujada aquí, donde se ve por dónde anda la mano y lo que se teclea.
 	#lit = new Set<string>();
-	async desktopCommand(bot: string, action: 'status' | 'open' | 'browser') {
+	/** Si se le pregunta a la máquina que es, y diciendo cuál de sus dos sitios donde los hay. */
+	#right = (which?: string) => this.far === (mode() === 'otra') && (!this.both || which === 'browser');
+	async desktopCommand(bot: string, action: 'status' | 'open' | 'browser', which?: string) {
+		(globalThis as any).mandado = [...((globalThis as any).mandado ?? []).slice(-60), { bot, action, which, far: this.far }];
 		await wait(200);
-		if (action === 'open') await wait(900), this.#lit.add(bot);
-		return { said: { assigned: true, running: this.#lit.has(bot) } };
+		if (!this.#right(which)) return { refused: 'missing' };
+		if (action === 'open') {
+			await wait(900);
+			if (mode() === 'ocupado') return { refused: 'busy' };
+			write('navegadores', [...new Set([...assigned(), bot])]);
+			this.#lit.add(bot);
+		}
+		return { said: { assigned: assigned().includes(bot), running: this.#lit.has(bot) } };
 	}
-	watchDesktop(bot: string, _: boolean, receive: (data: string | Blob) => void | Promise<void>, closed: () => void) {
+	watchDesktop(bot: string, _: boolean, receive: (data: string | Blob) => void | Promise<void>, closed: () => void, which?: string) {
+		if (!this.#right(which) || !this.#lit.has(bot)) return void wait(50).then(closed), { send: () => undefined, close: () => undefined };
 		const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 800 });
 		const pen = canvas.getContext('2d')!;
 		let [over, manual, x, y, typed] = [false, false, 640, 400, ''];
-		const tell = () => void receive(JSON.stringify({ width: 1280, height: 800, online: true, busy: false, manual: false, paused: false, native: true, keys: true }));
+		const url = () => (pages.has(bot) ? 'https://ejemplo.com/' : 'about:blank');
+		const tell = () => void receive(JSON.stringify({ url: url(), width: 1280, height: 800, online: true, busy: false, manual: false, paused: false, native: true, keys: true }));
 		tell();
 		void (async () => {
-			while (!over) {
+			for (let was = url(); !over; ) {
+				if (was !== url()) (was = url()), tell();
 				pen.fillStyle = '#eef1f4'; pen.fillRect(0, 0, 1280, 800);
 				pen.fillStyle = '#26323d'; pen.fillRect(0, 0, 1280, 56);
 				pen.fillStyle = '#fff'; pen.font = '24px sans-serif'; pen.fillText('Pantalla de prueba', 24, 36);
@@ -94,7 +122,8 @@ export class Engine {
 			close: () => ((over = true), void closed)
 		};
 	}
-	constructor(_: object, { known, heard }: { known: Known; heard: (told: Record<string, unknown>) => void }) {
+	constructor(where: { at?: string }, { known, heard }: { known: Known; heard: (told: Record<string, unknown>) => void }) {
+		this.far = where.at === 'otra';
 		[this.known, this.heard] = [known, heard];
 		void this.connect();
 	}
@@ -106,7 +135,7 @@ export class Engine {
 		this.known.link = 'reaching';
 		await wait(mode() === 'lento' ? 5000 : 120);
 		if (mode() === 'fuera') return void (this.known.link = 'away');
-		this.known.bots = read<Bot[]>('bots', []);
+		this.known.bots = read<Bot[]>('bots', []).map((one) => ({ ...one, machine: mode() === 'otra' || mode() === 'sola' ? 'otra' : null }));
 		this.known.listed = true;
 		this.known.link = 'open';
 	}
@@ -161,7 +190,11 @@ export class Engine {
 	}
 }
 export class Engines {
-	constructor(readonly own: Engine) {}
+	#other?: Engine;
+	constructor(readonly own: Engine, { line }: { line?: (where: object) => Engine } = {}) {
+		if (mode() === 'otra') this.#other = line?.({ at: 'otra' });
+	}
+	of(id: string) { return id === 'otra' ? this.#other : undefined; }
 	get data() { return this.own; }
 	open() { return () => undefined; }
 	watch() {}

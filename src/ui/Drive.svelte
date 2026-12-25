@@ -7,7 +7,7 @@
 	import { shell } from './shell.svelte';
 
 	// La pantalla de un bot con lo que se hace con ella: ver en qué está, tomarla y devolverla.
-	let { bot }: { bot: Bot } = $props();
+	let { bot, room }: { bot: Bot; /** El chat desde el que se mira. */ room: string } = $props();
 
 	let live = $state<ReturnType<typeof Live>>();
 	let control = $state<'view' | 'pending' | 'mine'>('view');
@@ -24,7 +24,7 @@
 	function take() {
 		if (!live) return;
 		if (doing || live.taken()) return shell.tell(`${bot.name} la está usando. Espera a que termine`);
-		void live.take(() => shell.tell(`No se pudo tomar la pantalla de ${bot.name}. Inténtalo otra vez`));
+		void live.take((why) => shell.tell(why || `No se pudo tomar la pantalla de ${bot.name}. Inténtalo otra vez`));
 	}
 </script>
 
@@ -32,9 +32,9 @@
 	<span class={['dot', { working: doing && !mine, mine }]}></span>
 	<p role="status">{status}</p>
 	{#if mine}<Button size="small" look="primary" label="Devolver" onclick={() => live?.release()} />
-	{:else}<Button size="small" look="bordered" icon={MousePointer} label="Tomar el control" disabled={control === 'pending'} onclick={take} />{/if}
+	{:else if !live?.lacking()}<Button size="small" look="bordered" icon={MousePointer} label="Tomar el control" disabled={control === 'pending'} onclick={take} />{/if}
 </div>
-<Live bind:this={live} bind:control {bot} />
+<Live bind:this={live} bind:control {bot} {room} working={!!doing} />
 
 <style>
 	.status {

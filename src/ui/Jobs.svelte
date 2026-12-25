@@ -22,6 +22,11 @@
 	const when = (at: number) => `${daySaid(dayOf(at), fit.today)}, ${hour(at)}`;
 	const state = (one: Job) => (one.paused ? 'En pausa' : one.done ? (one.last ? `Hecha: ${when(one.last)}` : 'No se hizo') : when(one.at));
 
+	/** Si se quedó a medias por no tener su navegador: se le activa en su chat, que es donde lo pide. */
+	function stuck(one: Job) {
+		const said = fit.room(one.bot)?.said ?? [];
+		return !!said.at(-1)?.screen && !!said.findLast((it) => it.by === 'yo')?.job && !!one.last && fit.jobs.every((it) => it.bot !== one.bot || (it.last ?? 0) <= one.last!);
+	}
 	const optionsOf = (one: Job): Option[][] => [
 		[
 			{ value: 'ya', label: 'Hacerla ahora', icon: Play },
@@ -51,7 +56,7 @@
 			{#each all as one (one.id)}
 				<li class={['row', { off: one.done || one.paused }]}>
 					{#if !bot}<Face bot={one.bot} size={40} />{/if}
-					<span class="fill"><strong>{one.task}</strong><span class="when">{state(one)}</span>{#if one.days?.length}<span class="quiet">{daysSaid(one.days)}</span>{/if}{#if one.missed && !one.paused}<span class="late">Se saltó {when(one.missed).toLowerCase()}</span>{/if}</span>
+					<span class="fill"><strong>{one.task}</strong><span class="when">{state(one)}</span>{#if one.days?.length}<span class="quiet">{daysSaid(one.days)}</span>{/if}{#if stuck(one)}<span class="late">Le falta su navegador: actívalo en su chat</span>{/if}{#if one.missed && !one.paused}<span class="late">Se saltó {when(one.missed).toLowerCase()}</span>{/if}</span>
 					<Options label="Opciones de «{one.task}»" groups={optionsOf(one)} onact={(value) => onact(value, one)}>{#snippet trigger()}<EllipsisVertical size={18} strokeWidth={1.75} />{/snippet}</Options>
 				</li>
 			{/each}

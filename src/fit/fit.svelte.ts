@@ -6,7 +6,7 @@ import { careFor } from './care.ts';
 import { craftOf } from './crafts.ts';
 import { dayOf } from './days.ts';
 import { dueNow, nextOf } from './jobs.ts';
-import { among, compose, heardFrom, offered, passed, plainly, type Mark as About } from './pact.ts';
+import { among, compose, given, heardFrom, offered, passed, plainly, wantsScreen, type Mark as About } from './pact.ts';
 import { routineOn, starter } from './plan.ts';
 import { dayTicks, markId, marked } from './progress.ts';
 import { dayEnergy, energy, weightNow } from './sums.ts';
@@ -341,17 +341,20 @@ class Fit {
 	};
 	#linesOf(id: string, talk?: Talk): Line[] {
 		let mark: About = {};
+		let care: Line['care'];
 		return (talk?.spoken ?? []).flatMap((it): Line[] => {
 			const base = { at: it.at, session: talk!.session, ...(it.files?.length && { files: it.files }) };
 			if (it.by === 'person') {
 				const heard = heardFrom(it.text);
 				mark = heard.mark;
-				return [{ ...base, id: mark.turn ?? it.id, by: 'yo', text: heard.text, care: mark.job ? undefined : careFor(heard.text), offers: [], ...(mark.spoken && { spoken: true }), ...(mark.job && { job: true }) }];
+				care = mark.job ? undefined : careFor(heard.text);
+				return [{ ...base, id: mark.turn ?? it.id, by: 'yo', text: heard.text, care, offers: [], ...(mark.spoken && { spoken: true }), ...(mark.job && { job: true }) }];
 			}
 			const offers = this.data.proposals.filter((one) => one.id.startsWith(`${it.id}-`));
 			const text = plainly(it.text);
 			if (passed(text) && !offers.length) return [];
-			return text || offers.length || it.pointed?.length || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || 'Te dejo esto.', offers, ...(it.pointed?.length && { pointed: it.pointed }), ...(mark.spoken && { spoken: true }) }] : [];
+			const screen = !care && it === talk!.spoken.at(-1) && wantsScreen(it.text);
+			return text || screen || offers.length || it.pointed?.length || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || (screen ? 'Para esto necesito mi navegador.' : 'Te dejo esto.'), offers, ...(screen && { screen }), ...(it.pointed?.length && { pointed: it.pointed }), ...(mark.spoken && { spoken: true }) }] : [];
 		});
 	}
 	readonly rooms = $derived.by((): Room[] => {
@@ -421,18 +424,34 @@ class Fit {
 		if (!words) return false;
 		return this.group(id) ? this.#round(id, words, mark, files) : this.#tell(id, id, words, mark, files);
 	}
+	/** En qué máquina está el navegador de un bot, para lo que se habla en un chat. */
+	machineOf = (id: string, room = id) => heart.machineOf(id, this.talkOf(id, room)?.session);
+	/** Le da su navegador al bot que lo pidió, y que siga con lo que estaba. Por qué no, si no se pudo. */
+	async lend(room: string, line: string): Promise<string | undefined> {
+		const one = this.room(room)?.said.find((it) => it.id === line);
+		if (!one?.screen) return;
+		const id = one.by;
+		const now = await heart.power(id, this.machineOf(id, room), true);
+		if (typeof now !== 'string') return now.why;
+		if (now !== 'on') return `No se pudo encender el navegador de ${this.nameOf(id)}. Inténtalo otra vez.`;
+		if (this.doingIn(room)) return `${this.nameOf(id)} ya tiene su navegador. Escríbele para que siga.`;
+		// Lo pendiente sigue yendo de lo mismo: la rutina o la comida de que se hablaba.
+		const { routine, meal } = heardFrom(this.talkOf(id, room)?.spoken.findLast((it) => it.by === 'person')?.text ?? '').mark;
+		const mark: About = { ...(routine && { routine }), ...(meal && { meal }), lent: true };
+		await (this.group(room) ? this.#round(room, given, mark, [], [id]) : this.#tell(id, room, given, mark, []));
+	}
 	/** Cuál es la última vuelta de cada grupo: al empezar otra, o al pararlo, la de antes no sigue. */
 	#rounds: Record<string, number> = {};
 	/**
 	 * En un grupo contestan por turnos: a quien se nombre o, si no, todos. Cada uno lee lo que dijeron los demás desde que habló, y si uno
 	 * nombra a otro, a ese le toca después; hasta un tope, para que no sigan solos sin fin. Si se le pudo decir al primero.
 	 */
-	#round(id: string, text: string, mark: About, files: Attached[]): Promise<boolean> {
+	#round(id: string, text: string, mark: About, files: Attached[], only?: string[]): Promise<boolean> {
 		const nth = (this.#rounds[id] = (this.#rounds[id] ?? 0) + 1);
 		const turn = fresh();
 		const bots = this.group(id)?.bots ?? [];
 		const named = (said: string) => bots.filter((bot) => mentionPartsOf(said).some((one) => one.mention?.ref === bot) || said.includes(`@${this.nameOf(bot)}`));
-		const first = named(text);
+		const first = only ?? named(text);
 		const turns = first.length ? [...first] : [...bots];
 		return new Promise((done) => {
 			void (async () => {

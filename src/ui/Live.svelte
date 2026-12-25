@@ -2,34 +2,37 @@
 	import { Button } from '@botzcore/ui';
 	import Power from '@lucide/svelte/icons/power';
 	import { heart, type Channel } from '../shell/heart.svelte';
+	import { fit } from '../fit/fit.svelte';
 	import type { Bot } from '../fit/types';
+	import { lending } from './lending';
 	import { desktopClipboard } from './screen/desktopClipboard';
 	import { desktopInput } from './screen/desktopInput';
 
 	// La pantalla de un bot, en directo. Se mira, y cuando la persona la toma (`take`), lo que haga con el ratón y el teclado pasa a ella
 	// y el bot espera. Lo que se dicen es lo de botzcore (app/src/ui/chat/Desktop.svelte).
-	let { bot, control = $bindable('view') }: { bot: Bot; control?: 'view' | 'pending' | 'mine' } = $props();
+	let { bot, room, working = false, control = $bindable('view') }: { bot: Bot; /** El chat desde el que se mira. */ room: string; /** Si está con algo: puede encenderla en cualquier momento. */ working?: boolean; control?: 'view' | 'pending' | 'mine' } = $props();
 
 	type Screen = { width: number; height: number; online: boolean; busy: boolean; manual: boolean; paused: boolean; native?: boolean; keys?: boolean; fine?: boolean; clipboard?: boolean; tab?: string; url?: string; copied?: string; escape?: boolean };
 	/** Cómo de grande se dibuja lo que abre: el de un computador, que es para el que están hechas estas páginas. */
 	const size = { width: 1280, height: 800 };
 
-	let power = $state<'asking' | 'on' | 'off' | 'opening'>('asking');
+	const machine = $derived(fit.machineOf(bot.id, room));
+	let power = $state<'asking' | 'on' | 'off' | 'none' | 'opening'>('asking');
 	let trouble = $state('');
 	let picture = $state('');
 	let screen = $state.raw<Screen>();
 	let channel = $state.raw<Channel>();
 	let clipboard = $state.raw<ReturnType<typeof desktopClipboard>>();
 	let nth = $state(0);
-	let onrefused: (() => void) | undefined;
+	let onrefused: ((why?: string) => void) | undefined;
 
 	async function ask(open = false) {
 		const id = bot.id;
-		if (open) power = 'opening';
-		trouble = '';
-		const got = await heart.power(id, open);
-		if (id !== bot.id) return;
-		if (typeof got === 'string') power = got;
+		if (open) [power, trouble] = ['opening', ''];
+		const got = await heart.power(id, machine, open);
+		// Mientras se encendía pudo preguntarse otra vez: vale lo que diga el encendido.
+		if (id !== bot.id || (!open && power === 'opening')) return;
+		if (typeof got === 'string') [power, trouble] = [got, ''];
 		else {
 			power = 'off';
 			trouble = got.why;
@@ -38,12 +41,12 @@
 	$effect(() => {
 		void bot.id;
 		void nth;
-		if (heart.link === 'open' && heart.watches) void ask();
+		if (heart.link === 'open' && heart.watches(machine)) void ask();
 	});
-	// Apagada, se vuelve a preguntar de vez en cuando: el bot la enciende cuando le hace falta.
+	// Apagada, se vuelve a preguntar de vez en cuando: el bot la enciende cuando le hace falta, y se le puede activar desde el chat.
 	$effect(() => {
-		if (power !== 'off') return;
-		const timer = setInterval(() => nth++, 8000);
+		if (power !== 'off' && power !== 'none') return;
+		const timer = setInterval(() => nth++, working ? 2000 : 8000);
 		return () => clearInterval(timer);
 	});
 
@@ -53,6 +56,7 @@
 		let over = false;
 		const line = heart.screen(
 			bot.id,
+			machine,
 			(data) => {
 				if (over) return;
 				if (typeof data === 'string') return told(JSON.parse(data));
@@ -111,19 +115,29 @@
 		clipboard = undefined;
 	}
 
+	/** Recién abierta, sin ninguna página: se vería como un rectángulo vacío. */
+	const blank = $derived(!!screen?.native && control === 'view' && screen.url === 'about:blank');
+	/** Si aún no se le ha dado: no hay nada que tomar. */
+	export const lacking = () => power === 'none';
 	/** Si ahora se puede tomar: nadie más la tiene, y el bot no está en medio de algo. */
 	const ready = () => !!channel && !!screen?.online && !screen.busy && !screen.manual && !screen.paused;
 	/** Si está ocupada: el bot la está usando, o la lleva otra persona. */
 	export const taken = () => !!screen && (screen.busy || screen.manual || screen.paused);
 	/** La toma. Apagada, la enciende antes. */
-	export async function take(refused?: () => void) {
+	export async function take(refused?: (why?: string) => void) {
 		control = 'pending';
-		if (power === 'off') await ask(true);
+		// Sin saber cómo está, primero se pregunta. Y sin activar, no se activa por detrás: lo decide la persona, con el aviso delante.
+		if (power === 'off' && trouble) await ask();
+		if (power === 'none') {
+			lost();
+			return refused?.(`Activa primero el navegador de ${bot.name}`);
+		}
+		if (power === 'off' && !trouble) await ask(true);
 		for (let tries = 0; tries < 60 && power === 'on' && !ready(); tries++) await new Promise((done) => setTimeout(done, 250));
 		if (control !== 'pending') return;
 		if (!ready()) {
 			lost();
-			return refused?.();
+			return refused?.(trouble);
 		}
 		onrefused = refused;
 		channel!.send(screen!.keys ? JSON.stringify({ op: 'take', key: crypto.randomUUID() }) : 'take');
@@ -135,7 +149,7 @@
 </script>
 
 <div class={['live', { mine: control === 'mine' }]}>
-	{#if picture && screen}
+	{#if picture && screen && !blank}
 		<div class="page" style:--wide={screen.width} style:--high={screen.height}>
 			<img src={picture} alt="Pantalla de {bot.name}" draggable="false" />
 			{#if control === 'mine' && channel}
@@ -145,10 +159,15 @@
 		</div>
 	{:else}
 		<div class="none">
-			{#if !heart.watches}<p class="quiet">Esta versión de botzcore no deja ver la pantalla de un bot. Actualiza botzcore en tu equipo.</p>
+			{#if !heart.watches(machine)}<p class="quiet">Esta versión de botzcore no deja ver la pantalla de un bot. Actualiza botzcore en tu equipo.</p>
+			{:else if blank}<p class="quiet">El navegador de {bot.name} está encendido, sin ninguna página abierta.</p>
+			{:else if power === 'none'}
+				<p>{bot.name} todavía no tiene activado su navegador.</p>
+				<p class="quiet">{lending(bot.name)}</p>
+				<Button look="primary" icon={Power} label="Activar su navegador" onclick={() => void ask(true)} />
 			{:else if power === 'off'}
 				<p class="quiet">{trouble || `La pantalla de ${bot.name} está apagada. Se enciende sola cuando tiene algo que hacer.`}</p>
-				<Button size="small" look="bordered" icon={Power} label="Encenderla" onclick={() => void ask(true)} />
+				<Button size="small" look="bordered" icon={Power} label={trouble ? 'Volver a intentarlo' : 'Encenderla'} onclick={() => void ask(!trouble)} />
 			{:else}<p class="quiet" role="status">{power === 'opening' ? `Encendiendo la pantalla de ${bot.name}…` : `Conectando con la pantalla de ${bot.name}…`}</p>{/if}
 		</div>
 	{/if}

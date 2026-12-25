@@ -4,6 +4,7 @@ import { join } from 'node:path';
 //   http://localhost:5195/plugin/fitelia               vacía, como la primera vez
 //   …?datos=ejemplo                                    con semanas de datos inventados (se escriben encima de lo que hubiera)
 //   …?motor=fuera | callado | lento                    botzcore no contesta, los bots no responden, o tarda en aparecer
+//   …?motor=otra | sola | instalando | ocupado         los bots contestan en otra máquina, en otra apagada, o su navegador no se puede encender aún
 //   …?tema=claro | oscuro                              …?tematica=botzcore | sol                  …?limpio
 const root = join(import.meta.dir, '..');
 const file = (path: string, type?: string) => new Response(Bun.file(join(root, path)), { headers: { 'cache-control': 'no-store', ...(type && { 'content-type': type }) } });

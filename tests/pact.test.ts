@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { among, compose, given, heardFrom, offered, passed, plainly, wantsScreen } from '../src/fit/pact.ts';
+import { among, compose, given, heardFrom, offered, passed, plainly, transcribed, wantsScreen } from '../src/fit/pact.ts';
 import { blank, type Data } from '../src/fit/types.ts';
 
 const year = new Date().getFullYear();
@@ -40,7 +40,7 @@ test('si es para un profesional, al bot no se le pide ningún cambio', () => {
 test('lo que dice se lee sin el bloque, también a medio escribir', () => {
 	expect(plainly(say([]))).toBe('Te propongo esto.');
 	expect(plainly('Listo.\n\n``', true)).toBe('Listo.');
-	expect(plainly('Listo.\n\n```canc', true)).toBe('Listo.');
+	expect(plainly('Listo.\n\n```fite', true)).toBe('Listo.');
 	expect(plainly('Listo.\n```fitelia\n[{"hace":', true)).toBe('Listo.');
 });
 test('pedir el navegador se entiende, y esa línea no se lee', () => {
@@ -117,4 +117,22 @@ test('un grupo hablador no se pasa de largo', () => {
 test('pasar es solo pasar', () => {
 	for (const one of ['PASO', 'Paso.', '**PASO**', ' «paso» ']) expect(passed(one)).toBe(true);
 	for (const one of ['Paso a paso', 'Da un paso', '']) expect(passed(one)).toBe(false);
+});
+test('de una nota de voz se lee lo que dice, y ya escrita no se vuelve a pedir', () => {
+	const sent = compose('Nota de voz.', data(), 'entreno', { voice: true });
+	expect(sent).toContain('"oido"');
+	expect(heardFrom(sent).mark).toEqual({ voice: true });
+	const again = compose('Nota de voz.', data(), 'entreno', { voice: true, words: '¿Qué me toca hoy?' });
+	expect(again).toContain('Dice: «¿Qué me toca hoy?»');
+	expect(again).not.toContain('"oido"');
+	const answer = say([{ oido: 'Quiero  dormir mejor' }, { hace: 'habito', nombre: 'Dormir a las 11' }]);
+	expect(transcribed(answer)).toBe('Quiero dormir mejor');
+	expect(offered(answer, from, data())).toHaveLength(1);
+	expect(plainly(answer)).toBe('Te propongo esto.');
+	expect(transcribed('Hoy toca pierna.')).toBeUndefined();
+	expect(plainly('Hoy toca pierna.\n\n```fitel', true)).toBe('Hoy toca pierna.');
+	expect(wantsScreen('Lo necesito.\n<!--botz:desktop-->\n```fitelia\n[{"oido":"abre eso"}]\n```')).toBe(true);
+});
+test('si lo que ya se oyó es para un profesional, a los demás tampoco se les pide ningún cambio', () => {
+	expect(compose('Nota de voz.', data(), 'entreno', { voice: true, words: 'Me duele mucho la rodilla' })).not.toContain('"hace":"rutina"');
 });

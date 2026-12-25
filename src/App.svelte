@@ -16,6 +16,7 @@
 	import { given } from './shell/given.svelte';
 	import { heart } from './shell/heart.svelte';
 	import { kept } from './shell/kept.svelte';
+	import { renew } from './shell/renew.svelte';
 	import { page } from './shell/route.svelte';
 	import { still } from './shell/still';
 	import Dock from './ui/Dock.svelte';
@@ -57,6 +58,20 @@
 		}, 400);
 		if (kept.near) void fit.load();
 		return () => clearInterval(timer);
+	});
+	// Si se acaba de poner una versión nueva, se dice; y de vez en cuando se mira si hay otra, con lo que botzcore ya sabe.
+	let renewed = $state<string>();
+	onMount(() => {
+		if (given.kit) renewed = renew.begin(given.kit.plugin.id, given.kit.plugin.version);
+		const look = () => document.visibilityState === 'visible' && heart.link === 'open' && void renew.look(false);
+		const [first, timer] = [setTimeout(look, 20_000), setInterval(look, 30 * 60_000)];
+		return () => (clearTimeout(first), clearInterval(timer));
+	});
+	$effect(() => {
+		if (!renewed || fit.phase !== 'ready') return;
+		const now = renewed;
+		renewed = undefined;
+		untrack(() => shell.tell(`${given.name} ya está en la versión ${now}`));
 	});
 	const again = () => (void heart.start(), void fit.load());
 

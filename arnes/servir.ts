@@ -6,6 +6,8 @@ import { join } from 'node:path';
 //   …?motor=fuera | callado | lento                    botzcore no contesta, los bots no responden, o tarda en aparecer
 //   …?motor=otra | sola | instalando | ocupado         los bots contestan en otra máquina, en otra apagada, o su navegador no se puede encender aún
 //   …?tema=claro | oscuro                              …?tematica=botzcore | sol                  …?limpio
+// En la consola, `sessionStorage.dicho` es lo que «dice» una nota de voz («nada»: no se oye), `roto` hace que los archivos no lleguen, y `hay` es la
+// versión que habría para actualizar («vieja»: un botzcore que no sabe mirarlo).
 const root = join(import.meta.dir, '..');
 const file = (path: string, type?: string) => new Response(Bun.file(join(root, path)), { headers: { 'cache-control': 'no-store', ...(type && { 'content-type': type }) } });
 async function made(path: string) {

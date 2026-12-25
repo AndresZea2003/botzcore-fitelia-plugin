@@ -26,6 +26,7 @@
 	import Face from './Face.svelte';
 	import Faces from './Faces.svelte';
 	import Files from './Files.svelte';
+	import HoldNote from './HoldNote.svelte';
 	import { lending } from './lending';
 	import { lens } from './lens';
 	import Mentions from './Mentions.svelte';
@@ -106,6 +107,8 @@
 	const coming = $derived(files.some((one) => !one.sent && !one.trouble));
 	let nth = 0;
 	const largest = 25_000_000;
+	/** La nota de voz recién grabada, que sale sola en cuanto está en botzcore. Si no llega, se queda en el campo para reintentarla. */
+	let going = 0;
 	const change = (key: number, what: Partial<Bringing>) => (files = files.map((one) => (one.key === key ? { ...one, ...what } : one)));
 	function attach(given: File[]) {
 		const taken = given.slice(0, Math.max(0, 10 - files.length));
@@ -128,9 +131,14 @@
 			}
 			const sent = await heart.put(room.bots[0], small, (held) => change(key, { size: small.size, held: Math.min(held, small.size - 1) }));
 			change(key, { sent, held: small.size });
+			if (key === going) (presence.sent(), send());
 		} catch {
 			change(key, { trouble: 'No se pudo adjuntar', again: true });
 		}
+	}
+	function note(file: File) {
+		going = nth + 1;
+		attach([file]);
 	}
 	const detach = (key: number) => (files = files.filter((one) => one.key !== key));
 	const shownFiles = $derived(files.map(({ file: _, sent, ...one }): Attachment => ({ ...one, ...(sent && { kept: { id: sent.id, name: sent.name, type: sent.kind, size: sent.size } }) })));
@@ -140,7 +148,9 @@
 		if ((!words.trim() && !attached.length) || now || coming) return;
 		if (calling && call.speaking) call.interrupt();
 		const had = files;
-		void fit.ask(room.id, words, { ...(about && { routine: about.id }), ...(calling && { spoken: true }) }, attached).then((did) => {
+		// Un audio solo es algo que se dice: el bot lo oye y deja escrito lo que dice.
+		const voice = !words.trim() && attached.length === 1 && attached[0].kind.startsWith('audio/');
+		void fit.ask(room.id, words, { ...(about && { routine: about.id }), ...(calling && { spoken: true }), ...(voice && { voice }) }, attached).then((did) => {
 			if (did) return;
 			if (!text) text = words;
 			if (!files.length) files = had;
@@ -223,7 +233,7 @@
 											{#if room.name && one.by !== 'yo' && !nth}<p class="bot"><Face bot={one.by} size={18} />{fit.nameOf(one.by)}</p>{/if}
 											{#if one.job}<p class="auto"><CalendarClock size={14} strokeWidth={2} />Tarea programada</p>{/if}
 											{#if one.files}<Files {one} bot={one.by === 'yo' ? room.bots[0] : one.by} />{/if}
-											<div class={['words', { rich: one.by !== 'yo' }]}>{#if one.by === 'yo'}{bare ? '' : called(one.text)}{:else}<Markdown text={called(one.text)} />{/if}<span class="meta figures">{#if one.spoken}<span role="img" aria-label="Dicho en una llamada" title="Dicho en una llamada"><AudioLines size={13} strokeWidth={2} /></span>{/if}<time datetime={new Date(one.at).toISOString()}>{hour(one.at)}</time></span></div>
+											<div class={['words', { rich: one.by !== 'yo', dictated: one.voice }]}>{#if one.by === 'yo'}{bare ? '' : called(one.text)}{:else}<Markdown text={called(one.text)} />{/if}<span class="meta figures">{#if one.spoken}<span role="img" aria-label="Dicho en una llamada" title="Dicho en una llamada"><AudioLines size={13} strokeWidth={2} /></span>{/if}<time datetime={new Date(one.at).toISOString()}>{hour(one.at)}</time></span></div>
 											{#if one.pointed}<p class="quiet">Te dejó {one.pointed.length === 1 ? `«${one.pointed[0].name}»` : `${one.pointed.length} archivos`} en botzcore.</p>{/if}
 											{#each one.offers as offer (offer.id)}<div class="offered"><Proposal {offer} bare /></div>{/each}
 											{#if one.screen && (!now || lent === one.id)}
@@ -258,7 +268,8 @@
 			<footer>
 				<Buddies {room} {presence} />
 				<div class="chat-entry">
-					<Input bind:this={input} {presence} bind:text bind:field bind:caret files={shownFiles} onattach={attach} ondetach={detach} onretry={(key) => { const one = files.find((it) => it.key === key); if (one) void put(key, one.file); }} voice onkey={(event) => menu?.key(event) ?? false} busy={!!now} longest={8000} faces={(id) => fit.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : far ? 'botzcore no contesta ahora.' : coming ? 'Espera a que se adjunte.' : undefined} placeholder={room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
+					<Input bind:this={input} {presence} bind:text bind:field bind:caret files={shownFiles} onattach={attach} ondetach={detach} onretry={(key) => { const one = files.find((it) => it.key === key); if (one) void put(key, one.file); }} onkey={(event) => menu?.key(event) ?? false} busy={!!now} longest={8000} faces={(id) => fit.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : far ? 'botzcore no contesta ahora.' : coming ? 'Espera a que se adjunte.' : undefined} placeholder={room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
+					<HoldNote empty={!text.trim() && !files.length && !now && able && !far} onnote={note} />
 				</div>
 			</footer>
 		</form>
@@ -273,8 +284,14 @@
 	.tools > .on {
 		background-color: color-mix(in oklab, var(--color-ink) 9%, transparent);
 	}
-	form {
+	form,
+	.chat-entry {
 		position: relative;
+	}
+	/* Lo que dice una nota de voz, debajo de ella. */
+	.dictated {
+		font-size: 0.9375rem;
+		opacity: 0.85;
 	}
 	.rich {
 		white-space: normal;

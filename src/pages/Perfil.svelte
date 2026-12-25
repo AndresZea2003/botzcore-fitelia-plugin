@@ -3,6 +3,7 @@
 	import { theme } from '@botzcore/ui/look';
 	import Check from '@lucide/svelte/icons/check';
 	import Download from '@lucide/svelte/icons/download';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import { onMount } from 'svelte';
 	import { mine } from '../fit/account.svelte';
 	import { weekLetters, weekNames } from '../fit/days';
@@ -10,6 +11,7 @@
 	import { active } from '../fit/progress';
 	import { aims, labelOf, levels, places } from '../fit/types';
 	import { given, home, signIn } from '../shell/given.svelte';
+	import { renew } from '../shell/renew.svelte';
 	import license from '../art/LICENCIA.md?raw';
 	import About from '../ui/About.svelte';
 	import { aimArt } from '../ui/pictures';
@@ -76,6 +78,14 @@
 			<section class="sheet box form"><h2 class="part-title">Tu cuenta de botzcore</h2>
 				{#if mine.email}<AccountView email={mine.email} owner={mine.owner} since={mine.since} stats={[{ label: 'Entrenos hechos', value: fit.data.sessions.length }, { label: 'Bots en tu equipo', value: fit.bots.length }]} passkeys={mine.passkeys} sessions={mine.sessions} stale={mine.stale} problem={mine.problem} declined={mine.declined} onaddpasskey={mine.canAdd ? mine.addPasskey : undefined} onremovepasskey={mine.removePasskey} onclose={mine.close} oncloseothers={mine.closeOthers} onagain={async () => signIn()} /><p class="quiet">Lo que cambies aquí cambia en todo botzcore.</p>
 				{:else}<p class="quiet">Entras con tu cuenta de botzcore, y allí se cambia.</p><div class="actions"><Button look="bordered" label="Abrir botzcore" onclick={home} /></div>{/if}
+			</section>
+			<section class="sheet box form">
+				<h2 class="part-title">Versión</h2>
+				<p class="quiet" role="status">{#if renew.trouble}{renew.trouble}{:else if renew.newer}Hay una versión nueva, la {renew.newer}. Usas la {renew.version}.{:else if renew.state === 'same'}Usas la {renew.version}, que es la última.{:else}Usas la {renew.version}. Actualizar no borra tus datos.{/if}</p>
+				<div class="actions">
+					{#if renew.newer}<Button look="primary" icon={RefreshCw} label={renew.state === 'renewing' ? 'Actualizando…' : `Actualizar a la ${renew.newer}`} busy={renew.state === 'renewing'} onclick={() => void renew.wear()} />
+					{:else}<Button look="bordered" icon={RefreshCw} label={renew.state === 'looking' ? 'Buscando…' : 'Buscar actualización'} busy={renew.state === 'looking'} onclick={() => void renew.look()} />{/if}
+				</div>
 			</section>
 			<section class="sheet box form">
 				<p class="quiet">Tus datos se guardan en tu botzcore. {given.name} da ideas y cuentas aproximadas: no reemplaza a un médico ni a un nutricionista.</p>

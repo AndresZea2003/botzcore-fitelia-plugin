@@ -64,6 +64,8 @@ interface Engine {
 	/** Lo que se ve en la pantalla de un bot, en directo. No todas las versiones de botzcore lo dan. */
 	watchDesktop?(bot: string, preview: boolean, receive: (data: string | Blob | Uint8Array) => void | Promise<void>, closed: (why?: string) => void, which?: Which): Channel;
 	desktopCommand?(bot: string, action: 'status' | 'open' | 'browser', which?: Which): Promise<{ said: { assigned: boolean; running: boolean } } | { refused: string }>;
+	/** Los plugins de la persona; con `now`, volviendo a leer cada uno de su enlace. No todas las versiones de botzcore lo dan. */
+	plugins?(now?: boolean): Promise<{ said: { id: string; version: string }[] } | { refused: string }>;
 	pointed(bot: string, spoken: string, nth: number, at?: number, most?: number, session?: string): Promise<{ bytes: Uint8Array<ArrayBuffer> } | { refused: string }>;
 }
 interface Engines {
@@ -310,6 +312,16 @@ class Heart {
 	stop = (bot: string, session: string) => this.#do({ ask: 'chat.stop', bot, session });
 	/** La quita: botzcore la guarda treinta días en su papelera. */
 	end = (bot: string, session: string) => this.#do({ ask: 'session.remove', bot, session });
+
+	/** Qué versión hay de un plugin. Con `now`, la de su enlace en este momento. */
+	async versionOf(id: string, now: boolean): Promise<string | undefined> {
+		const engine = this.#engine;
+		if (engine?.link !== 'open') throw new Error(words('away'));
+		if (!engine.plugins) throw new Error('Tu botzcore no sabe buscar versiones desde aquí. Hazlo en sus Ajustes, en Plugins.');
+		const got = await engine.plugins(now);
+		if ('refused' in got) throw new Error(words(got.refused));
+		return got.said.find((one) => one.id === id)?.version;
+	}
 
 	/** Pregunta con qué cuenta se entró. */
 	async who() {

@@ -6,7 +6,7 @@ import { careFor } from './care.ts';
 import { craftOf } from './crafts.ts';
 import { dayOf } from './days.ts';
 import { dueNow, nextOf } from './jobs.ts';
-import { among, compose, given, heardFrom, offered, passed, plainly, wantsScreen, type Mark as About } from './pact.ts';
+import { among, compose, cut, given, heardFrom, offered, passed, plainly, transcribed, wantsScreen, type Mark as About } from './pact.ts';
 import { routineOn, starter } from './plan.ts';
 import { dayTicks, markId, marked } from './progress.ts';
 import { dayEnergy, energy, weightNow } from './sums.ts';
@@ -342,14 +342,20 @@ class Fit {
 	#linesOf(id: string, talk?: Talk): Line[] {
 		let mark: About = {};
 		let care: Line['care'];
+		let asked: Line | undefined;
 		return (talk?.spoken ?? []).flatMap((it): Line[] => {
 			const base = { at: it.at, session: talk!.session, ...(it.files?.length && { files: it.files }) };
 			if (it.by === 'person') {
 				const heard = heardFrom(it.text);
 				mark = heard.mark;
-				care = mark.job ? undefined : careFor(heard.text);
-				return [{ ...base, id: mark.turn ?? it.id, by: 'yo', text: heard.text, care, offers: [], ...(mark.spoken && { spoken: true }), ...(mark.job && { job: true }) }];
+				const text = mark.voice ? (mark.words ?? '') : heard.text;
+				care = mark.job ? undefined : careFor(text);
+				asked = { ...base, id: mark.turn ?? it.id, by: 'yo', text, care, offers: [], ...(mark.spoken && { spoken: true }), ...(mark.voice && { voice: true }), ...(mark.job && { job: true }) };
+				return [asked];
 			}
+			// Lo que decía la nota de voz se sabe cuando la oye el bot: se escribe en ella, y se mira si es para un profesional.
+			const dictated = mark.voice && asked && !asked.text ? transcribed(it.text) : undefined;
+			if (dictated) care = Object.assign(asked!, { text: dictated, care: careFor(dictated) }).care;
 			const offers = this.data.proposals.filter((one) => one.id.startsWith(`${it.id}-`));
 			const text = plainly(it.text);
 			if (passed(text) && !offers.length) return [];
@@ -366,7 +372,13 @@ class Fit {
 		const together = this.data.groups.map((one) => {
 			const all = new Map<string, Line>();
 			// Lo que la persona dijo a varios es una sola cosa, de cuando se la dijo al primero.
-			for (const line of one.bots.flatMap((bot) => this.#linesOf(bot, this.talkOf(bot, one.id)))) if (!all.has(line.id) || all.get(line.id)!.at > line.at) all.set(line.id, line);
+			for (const line of one.bots.flatMap((bot) => this.#linesOf(bot, this.talkOf(bot, one.id)))) {
+				const had = all.get(line.id);
+				const first = had && had.at <= line.at ? had : line;
+				// De una nota de voz, lo que dice lo deja escrito el que la oyó, que puede no ser el primero.
+				const heard = line.voice && !first.text ? [had, line].find((it) => it?.text) : undefined;
+				all.set(line.id, heard ? { ...first, text: heard.text, care: heard.care } : first);
+			}
 			return made(one, one.bots, [...all.values()], one.name);
 		});
 		return [...alone, ...together];
@@ -420,7 +432,7 @@ class Fit {
 	}
 	/** Le dice algo a un bot, o a un grupo. Si se pudo decir. */
 	async ask(id: string, text: string, mark: About = {}, files: Attached[] = []): Promise<boolean> {
-		const words = text.trim() || (files.length ? 'Mira esto.' : '');
+		const words = text.trim() || (mark.voice ? 'Nota de voz.' : files.length ? 'Mira esto.' : '');
 		if (!words) return false;
 		return this.group(id) ? this.#round(id, words, mark, files) : this.#tell(id, id, words, mark, files);
 	}
@@ -461,7 +473,9 @@ class Fit {
 					if (!group) break;
 					const since = said.slice(said.findLastIndex((one) => one.by === bot) + 1).filter((one) => one.id !== turn && !one.call);
 					const others = group.bots.filter((one) => one !== bot).map((one) => ({ name: this.nameOf(one), does: this.bot(one)?.does ?? '' }));
-					const did = await this.#tell(bot, id, text, { ...mark, turn }, files, among(group.name, others, since.map((one) => ({ who: one.by === 'yo' ? 'La persona' : this.nameOf(one.by), text: one.text })), !at || first.includes(bot)));
+					// Lo que ya oyó uno, los demás lo leen.
+					const words = mark.voice ? cut(said.find((one) => one.id === turn)?.text ?? '', 1500) : '';
+					const did = await this.#tell(bot, id, text, { ...mark, turn, ...(words && { words }) }, files, among(group.name, others, since.map((one) => ({ who: one.by === 'yo' ? 'La persona' : this.nameOf(one.by), text: one.text || '(una nota de voz)' })), !at || first.includes(bot)));
 					any ||= did;
 					if (at === 0) done(did);
 					if (!did) continue;
@@ -529,9 +543,11 @@ class Fit {
 			if (said.by === 'person') {
 				const heard = heardFrom(said.text);
 				mark = heard.mark;
-				care = !!careFor(heard.text);
+				care = !!careFor(mark.words ?? heard.text);
 				continue;
 			}
+			// La nota de voz se oye al contestar: si es para un profesional, tampoco sale nada de esta respuesta.
+			if (mark.voice && !mark.words) care ||= !!careFor(transcribed(said.text) ?? '');
 			if (said.at <= since) continue;
 			one.heard = Math.max(one.heard ?? 0, said.at);
 			// Si lo que se dijo es para un profesional, de ahí no sale ningún cambio en el plan.

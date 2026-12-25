@@ -18,6 +18,12 @@ export const unknown = (): Known => ({ link: 'reaching', bots: [], listed: false
 
 const block = (what: unknown) => `\n\n\`\`\`fitelia\n${JSON.stringify(what)}\n\`\`\``;
 function answer(said: string, bot: Bot, files: Attached[], bots: Bot[]): string {
+	// No oye de verdad: lo que «dice» una nota de voz lo pone quien prueba, en `sessionStorage.dicho`.
+	if (said.includes('es una nota de voz, que va adjunta: óyela')) {
+		const heard = sessionStorage.dicho ?? '¿Qué me toca hoy?';
+		if (heard === 'nada') return 'No pude oír tu nota. ¿Me lo escribes?';
+		return `${/duele/.test(heard) ? 'Para ahí, y que te lo vea un médico.' : 'Hoy toca pierna, unos 35 minutos.'}${block([{ oido: heard }, ...(/rutina|duele/.test(heard) ? [{ hace: 'meta', texto: 'Entrenar tres veces' }] : [])])}`;
+	}
 	const words = said.split('\n')[0].toLowerCase();
 	// Como los de botzcore: sin navegador, lo piden con esa línea al final, y solo se enteran de que lo tienen cuando se les dice.
 	if (/\babre\b|página|navegador/.test(words) && (!said.includes('Hablas en un grupo') || bot.id === 'bot-rayo')) {
@@ -60,6 +66,7 @@ export class Engine {
 	#stops = new Set<string>();
 	readonly wholes: Record<string, string> = {};
 	async put(_: string, file: File, held: (bytes: number) => void): Promise<Attached> {
+		if (sessionStorage.roto) throw new Error('De prueba: no llega.');
 		for (const part of [0.3, 0.7, 1]) await wait(120), held(Math.round(file.size * part));
 		const id = crypto.randomUUID();
 		this.wholes[id] = URL.createObjectURL(file);
@@ -67,6 +74,10 @@ export class Engine {
 	}
 	async bring(_: string, file: Attached) {
 		if (!this.wholes[file.id]) throw new Error('De prueba: solo dura lo que dure la página.');
+	}
+	/** `sessionStorage.hay` es la versión que habría en el enlace; «vieja», una versión de botzcore que no sabe mirarlo. */
+	get plugins() {
+		return sessionStorage.hay === 'vieja' ? undefined : async () => (await wait(700), { said: [{ id: 'fitelia', version: sessionStorage.hay || (await (await fetch('/plugin.json')).json()).version }] });
 	}
 	async pointed() { return { refused: 'missing' }; }
 

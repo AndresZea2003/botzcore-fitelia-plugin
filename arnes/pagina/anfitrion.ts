@@ -13,6 +13,8 @@ if (asked.has('limpio')) for (const key of Object.keys(localStorage)) if (/fitel
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const plugin = await (await fetch('/plugin.json')).json();
+// Tras actualizar, la que se puso.
+if (sessionStorage['fitelia:renovado'] && sessionStorage.hay) plugin.version = sessionStorage.hay;
 let near = false;
 setTimeout(() => (near = !off), sessionStorage.motor === 'lento' ? 5000 : 60);
 const kept: Kit['kept'] = {

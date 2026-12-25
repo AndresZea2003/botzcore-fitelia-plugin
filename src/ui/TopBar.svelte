@@ -21,7 +21,7 @@
 		z-index: 19;
 		display: flex;
 		justify-content: space-between;
-		padding: calc(var(--under) + 0.625rem) 1rem 0.875rem;
+		padding: calc(var(--under) + 0.625rem) max(1rem, env(safe-area-inset-right)) 0.875rem max(1rem, env(safe-area-inset-left));
 		pointer-events: none;
 
 		& > a {

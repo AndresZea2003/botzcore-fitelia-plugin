@@ -241,7 +241,7 @@
 		gap: 0.75rem;
 	}
 	.page.with-foot {
-		padding-bottom: calc(var(--over-foot) + 4.5rem) !important;
+		padding-bottom: calc(var(--fit-foot) + 4.5rem) !important;
 	}
 	:host .settings-button {
 		border-radius: 999px;

@@ -2,19 +2,29 @@
 <html lang="es-CO">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Fitelia (de prueba)</title>
 <link rel="icon" href="/icon.svg">
 <style>
 	@font-face { font-family: 'Montserrat Variable'; src: url(/montserrat.woff2) format('woff2-variations'); font-weight: 100 900; }
+	/* Lo que botzcore registra sin herencia (app/src/routes/layout.css): con estos nombres, una variable nuestra llegaría vacía. */
+	@property --over-left { syntax: '*'; inherits: false; }
+	@property --over-right { syntax: '*'; inherits: false; }
+	@property --over-top { syntax: '*'; inherits: false; }
+	@property --over-round { syntax: '*'; inherits: false; }
+	@property --gone-over { syntax: '*'; inherits: false; }
+	@property --gone-start { syntax: '*'; inherits: false; }
+	@property --gone-end { syntax: '*'; inherits: false; }
 	:root { --bar: 2.125rem; --under: calc(env(safe-area-inset-top) + var(--bar)); --radius: .625rem; color-scheme: light dark; }
 	:root[data-theme='light'] { color-scheme: light; }
 	:root[data-theme='dark'] { color-scheme: dark; }
 	* { box-sizing: border-box; margin: 0; }
 	body { font: 15px/1.5 'Montserrat Variable', sans-serif; background: light-dark(#e9e9eb, #2b2b2f); color: light-dark(#1f1f23, #e7e7ea); }
-	#barra { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; align-items: center; height: var(--under); padding: 0 .75rem; font-size: .75rem; opacity: .55; pointer-events: none; }
+	/* Como la suya: encima de la página del plugin, y también de lo que esta abra. */
+	#barra { position: fixed; inset: 0 0 auto; z-index: 20; display: flex; align-items: center; height: var(--under); padding: env(safe-area-inset-top) .75rem 0; border-bottom: 1px solid light-dark(#dedee1, #3b3b40); background: light-dark(#fcfcfc, #26262a); font-size: .75rem; }
+	#caja { position: relative; z-index: 2; min-height: 100dvh; padding-top: var(--under); }
 	#fuera { padding: 4rem 1rem; }
 </style>
 </head>
-<body><div id="barra">botzcore (de prueba)</div><div id="caja"></div><script type="module" src="/anfitrion.js"></script></body>
+<body><header id="barra">botzcore (de prueba)</header><main id="caja"></main><script type="module" src="/anfitrion.js"></script></body>
 </html>

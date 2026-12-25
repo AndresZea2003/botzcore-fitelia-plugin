@@ -239,7 +239,7 @@
 			display: none;
 		}
 		.inbox {
-			padding: 0.75rem 0.75rem 0.75rem 0.5rem;
+			padding: 0.75rem 0.75rem max(0.75rem, env(safe-area-inset-bottom)) 0.5rem;
 		}
 	}
 	@media (width < 48rem) {

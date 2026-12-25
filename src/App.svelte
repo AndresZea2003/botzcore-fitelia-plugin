@@ -17,6 +17,7 @@
 	import { heart } from './shell/heart.svelte';
 	import { kept } from './shell/kept.svelte';
 	import { page } from './shell/route.svelte';
+	import { still } from './shell/still';
 	import Dock from './ui/Dock.svelte';
 	import GoalForm from './ui/GoalForm.svelte';
 	import HabitForm from './ui/HabitForm.svelte';
@@ -41,6 +42,7 @@
 	const playing = $derived(page.url.pathname === '/entrenar');
 
 	onMount(() => scrollbars.follow());
+	$effect(() => (shell.touch.current ? still() : undefined));
 
 	// Lo guardado y los bots, de botzcore. La máquina que los tiene puede tardar en contestar: se le vuelve a preguntar hasta que lo haga.
 	let since = $state(0);
@@ -127,6 +129,8 @@
 		position: fixed;
 		inset: 0;
 		z-index: 2;
+		/* A los lados, con el teléfono tumbado, queda libre lo que tapa la cámara. */
+		padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 	}
 	.alone {
 		display: grid;
@@ -138,7 +142,7 @@
 			padding-top: var(--under);
 		}
 		main:not(.alone, .full) {
-			padding-left: 13.5rem;
+			padding-left: calc(13.5rem + env(safe-area-inset-left));
 		}
 	}
 	.unsaved {

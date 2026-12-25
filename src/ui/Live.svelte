@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@botzcore/ui';
 	import Power from '@lucide/svelte/icons/power';
+	import { untrack } from 'svelte';
 	import { heart, type Channel } from '../shell/heart.svelte';
 	import { fit } from '../fit/fit.svelte';
 	import type { Bot } from '../fit/types';
@@ -16,7 +17,10 @@
 	/** Cómo de grande se dibuja lo que abre: el de un computador, que es para el que están hechas estas páginas. */
 	const size = { width: 1280, height: 800 };
 
-	const machine = $derived(fit.machineOf(bot.id, room));
+	// Valores sueltos, y no el bot ni la conexión: esos se renuevan enteros cada poco, y con ellos la pantalla se cerraría y se abriría sin parar.
+	const whose = $derived(bot.id);
+	const machine = $derived(fit.machineOf(whose, room));
+	const way = $derived(heart.wayTo(machine));
 	let power = $state<'asking' | 'on' | 'off' | 'none' | 'opening'>('asking');
 	let trouble = $state('');
 	let picture = $state('');
@@ -39,9 +43,9 @@
 		}
 	}
 	$effect(() => {
-		void bot.id;
+		void whose;
 		void nth;
-		if (heart.link === 'open' && heart.watches(machine)) void ask();
+		if (way) untrack(() => void ask());
 	});
 	// Apagada, se vuelve a preguntar de vez en cuando: el bot la enciende cuando le hace falta, y se le puede activar desde el chat.
 	$effect(() => {
@@ -50,13 +54,32 @@
 		return () => clearInterval(timer);
 	});
 
+	/** Lo último que se vio: se queda mientras se vuelve a conectar, para que un corte no se note. */
+	let shown = '';
+	function wipe() {
+		if (shown) URL.revokeObjectURL(shown);
+		shown = picture = '';
+		screen = undefined;
+	}
 	$effect(() => {
-		if (power !== 'on' || heart.link !== 'open') return;
-		let shown = '';
+		void whose;
+		return () => untrack(wipe);
+	});
+	$effect(() => {
+		if (power === 'off' || power === 'none') untrack(wipe);
+	});
+
+	$effect(() => {
+		if (power !== 'on' || !way) return;
+		const [id, on] = [whose, machine];
+		return untrack(() => watch(id, on));
+	});
+	function watch(id: string, on: string | undefined) {
 		let over = false;
+		const begun = Date.now();
 		const line = heart.screen(
-			bot.id,
-			machine,
+			id,
+			on,
 			(data) => {
 				if (over) return;
 				if (typeof data === 'string') return told(JSON.parse(data));
@@ -69,7 +92,9 @@
 			() => {
 				if (over) return;
 				lost();
-				power = 'off';
+				// Un corte después de un rato viéndola: se pregunta enseguida cómo está. Si ni llegó a abrirse, se espera.
+				if (Date.now() - begun > 3000) [power, nth] = ['asking', nth + 1];
+				else power = 'off';
 			}
 		);
 		channel = line;
@@ -78,14 +103,12 @@
 			if (control !== 'view') line?.send('release');
 			line?.close();
 			channel = undefined;
-			screen = undefined;
-			picture = '';
 			lost();
-			if (shown) URL.revokeObjectURL(shown);
 		};
-	});
+	}
+	const native = $derived(!!screen?.native);
 	$effect(() => {
-		if (!channel || !screen?.native) return;
+		if (!channel || !native) return;
 		const line = channel;
 		line.send(JSON.stringify({ op: 'viewport', ...size }));
 		return () => line.send(JSON.stringify({ op: 'viewport' }));
@@ -152,6 +175,7 @@
 	{#if picture && screen && !blank}
 		<div class="page" style:--wide={screen.width} style:--high={screen.height}>
 			<img src={picture} alt="Pantalla de {bot.name}" draggable="false" />
+			{#if !channel}<p class="again floating" role="status">Volviendo a conectar…</p>{/if}
 			{#if control === 'mine' && channel}
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<div class="hand" role="application" aria-label="Pantalla de {bot.name}. La manejas tú; con Escape la devuelves." tabindex="0" use:desktopInput={{ socket: channel, width: screen.width, height: screen.height, release, clipboard, pasteOnly: screen.native, fine: screen.fine, keys: screen.keys }}></div>
@@ -198,6 +222,23 @@
 		width: 100%;
 		height: 100%;
 		user-select: none;
+	}
+	/* Solo si tarda: un corte de un instante no se cuenta. */
+	.again {
+		position: absolute;
+		bottom: 0.75rem;
+		left: 50%;
+		padding: 0.375rem 0.75rem;
+		border-radius: 999px;
+		font-size: 0.8125rem;
+		white-space: nowrap;
+		translate: -50% 0;
+		animation: tell 200ms 1.5s backwards;
+	}
+	@keyframes tell {
+		from {
+			opacity: 0;
+		}
 	}
 	.hand {
 		position: absolute;

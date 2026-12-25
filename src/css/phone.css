@@ -80,16 +80,34 @@
 	}
 }
 
+/* Con el dedo, como una aplicación: se desliza, pero un toque largo en un botón no selecciona su letra ni abre el menú del sistema
+   (still.ts pone lo de la página). El corte es el de `shell.touch`. */
+@media (width < 48rem), (pointer: coarse) {
+	:host([data-fitelia='pagina']) {
+		touch-action: pan-x pan-y;
+
+		& :is(a, button, label, nav, header, summary, [role='button'], [role='tab'], [role='radio'], [role^='menuitem'], [role='option']) {
+			-webkit-touch-callout: none;
+			user-select: none;
+		}
+		& :is(input, textarea, [contenteditable='true']) {
+			-webkit-touch-callout: default;
+			user-select: text;
+		}
+		& :is(a, img) {
+			-webkit-user-drag: none;
+		}
+	}
+}
+
 @media (width < 48rem) {
 	:host {
-		/* Lo que ocupan, con aire, lo de arriba y la barra de abajo: lo que se desliza empieza y acaba fuera de ellos. */
-		--over-top: calc(var(--under) + 4.25rem);
-		--over-foot: calc(max(0.75rem, env(safe-area-inset-bottom)) + 5rem);
+		/* Lo que ocupan, con aire, lo de arriba y la barra de abajo: lo que se desliza empieza y acaba fuera de ellos. Con nombre propio:
+		   botzcore tiene registrados `--over-*` y `--gone-*` sin herencia, y aquí dentro llegarían vacíos. */
+		--fit-top: calc(var(--under) + 4.25rem);
+		--fit-foot: calc(max(0.75rem, env(safe-area-inset-bottom)) + 5rem);
 		--gutter-foot: max(0.75rem, env(safe-area-inset-bottom));
 		-webkit-tap-highlight-color: transparent;
-	}
-	:host main {
-		padding: 0;
 	}
 	/* Más pequeño, el teléfono acerca la página al ir a escribir. */
 	:host :is(input:not([type='checkbox'], [type='radio']), textarea, select, .select-trigger, .cm-content) {
@@ -120,11 +138,11 @@
 
 	/* Las pantallas que se deslizan enteras. */
 	main .scroll > :is(.column, .page) {
-		padding: calc(var(--under) + 0.625rem) 1rem var(--over-foot);
+		padding: calc(var(--under) + 0.625rem) 1rem var(--fit-foot);
 
 		/* Con «volver» arriba, el título va debajo; sin él, a su altura. */
 		&.below {
-			padding-top: var(--over-top);
+			padding-top: var(--fit-top);
 		}
 		& > .head {
 			margin-right: 3.5rem;
@@ -142,7 +160,7 @@
 		}
 		.list {
 			width: 100%;
-			padding: calc(var(--under) + 0.625rem) 0 var(--over-foot);
+			padding: calc(var(--under) + 0.625rem) 0 var(--fit-foot);
 			border-right: 0;
 			overflow-y: auto;
 			overscroll-behavior: contain;
@@ -291,7 +309,7 @@
 		.lines {
 			gap: 0.5rem;
 			--aside: 0.875rem;
-			padding: var(--over-top) var(--aside) 0.5rem;
+			padding: var(--fit-top) var(--aside) 0.5rem;
 		}
 		.bubble {
 			max-width: 84%;

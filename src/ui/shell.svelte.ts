@@ -8,6 +8,8 @@ import { page, route } from '../shell/route.svelte.ts';
 class Shell {
 	/** Si es un teléfono: la navegación va abajo y todo ocupa la pantalla (css/phone.css, que corta en el mismo sitio). */
 	readonly phone = new MediaQuery('(width < 48rem)', false);
+	/** Si se maneja con el dedo, también en una tableta o con el teléfono tumbado. */
+	readonly touch = new MediaQuery('(width < 48rem), (pointer: coarse)', false);
 	/** Si lo abierto ocupa la pantalla entera, sin la barra de abajo. */
 	get deep() {
 		const { pathname, searchParams } = page.url;

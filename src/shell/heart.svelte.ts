@@ -341,6 +341,15 @@ class Heart {
 	}
 	/** Si la máquina en que contesta sabe enseñar su pantalla. */
 	watches = (machine?: string): boolean => typeof (this.#seat(machine) ?? this.#engine)?.watchDesktop === 'function';
+	/**
+	 * Por dónde se llega a esa pantalla, en una palabra que solo cambia cuando cambia eso. La lista de bots se renueva cada poco: quien la
+	 * mira se guía por esto, y no la vuelve a abrir cada vez. Vacía, si ahora no se llega.
+	 */
+	wayTo(machine?: string): string {
+		const engine = this.#seat(machine);
+		if (this.link !== 'open' || !this.watches(machine)) return '';
+		return `${machine ?? 'suya'} ${engine?.link ?? 'away'}${engine?.both ? ' navegador' : ''}`;
+	}
 	/** Se pone a mirar la pantalla de un bot. No se entera de lo que cambie en los motores: si la línea se corta, avisa ella. */
 	screen(bot: string, machine: string | undefined, receive: (data: string | Blob) => void | Promise<void>, closed: () => void): Channel | undefined {
 		return untrack(() => {

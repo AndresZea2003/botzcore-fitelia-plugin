@@ -44,7 +44,7 @@
 	}
 	@media (width < 48rem) {
 		.place {
-			bottom: var(--over-foot);
+			bottom: var(--fit-foot);
 		}
 		.above {
 			inset: calc(var(--under) + 4.25rem) 0 auto;

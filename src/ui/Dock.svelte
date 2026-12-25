@@ -29,8 +29,8 @@
 	.dock {
 		position: fixed;
 		top: calc(var(--under) + 0.75rem);
-		bottom: 0.75rem;
-		left: 0.75rem;
+		bottom: max(0.75rem, env(safe-area-inset-bottom));
+		left: calc(0.75rem + env(safe-area-inset-left));
 		z-index: 20;
 		display: flex;
 		flex-direction: column;
@@ -45,9 +45,13 @@
 		padding: 0.375rem 0.75rem 1rem;
 		font-size: 1.625rem;
 	}
+	/* Con poca altura (un teléfono tumbado) se desliza, y el perfil sigue a la vista. */
 	nav {
 		display: grid;
 		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		align-content: start;
 		gap: 0.25rem;
 	}

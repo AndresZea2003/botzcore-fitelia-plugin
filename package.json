@@ -31,5 +31,5 @@
 	"patchedDependencies": {
 		"@botzcore/ui@0.36.1": "scripts/patches/botzcore-ui-0.36.1.patch"
 	},
-	"version": "0.3.1"
+	"version": "0.3.2"
 }

@@ -87,6 +87,7 @@ export class Engine {
 		return { said: { assigned: assigned().includes(bot), running: this.#lit.has(bot) } };
 	}
 	watchDesktop(bot: string, _: boolean, receive: (data: string | Blob) => void | Promise<void>, closed: () => void, which?: string) {
+		(globalThis as any).abiertas = ((globalThis as any).abiertas ?? 0) + 1;
 		if (!this.#right(which) || !this.#lit.has(bot)) return void wait(50).then(closed), { send: () => undefined, close: () => undefined };
 		const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 800 });
 		const pen = canvas.getContext('2d')!;
@@ -94,6 +95,7 @@ export class Engine {
 		const url = () => (pages.has(bot) ? 'https://ejemplo.com/' : 'about:blank');
 		const tell = () => void receive(JSON.stringify({ url: url(), width: 1280, height: 800, online: true, busy: false, manual: false, paused: false, native: true, keys: true }));
 		tell();
+		(globalThis as any).cortar = () => ((over = true), closed());
 		void (async () => {
 			for (let was = url(); !over; ) {
 				if (was !== url()) (was = url()), tell();
@@ -126,6 +128,8 @@ export class Engine {
 		this.far = where.at === 'otra';
 		[this.known, this.heard] = [known, heard];
 		void this.connect();
+		// Como botzcore: la lista de bots se renueva entera cada pocos segundos, aunque diga lo mismo.
+		setInterval(() => (this.known.bots = structuredClone(read<Bot[]>('bots', []).map((one) => ({ ...one, machine: this.known.bots.find((it) => it.id === one.id)?.machine ?? null })))), 2000);
 	}
 	get link() { return this.known.link; }
 	get why() { return this.known.why; }

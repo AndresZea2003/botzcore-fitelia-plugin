@@ -1,0 +1,28 @@
+# Publica el plugin: con una etiqueta v<versión>, compila su parte de página, la empaqueta como la lee botzcore y la deja en el release
+# de esa etiqueta. Su enlace es el de este repositorio: quien lo lee, lee su último release. No tiene programa propio (engine/).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Pack
+        run: |
+          version="$(jq -r .version plugin.json)"
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "La etiqueta $GITHUB_REF_NAME no es la versión de plugin.json ($version)."; exit 1; }
+          bun run check
+          bun run pack
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes ""

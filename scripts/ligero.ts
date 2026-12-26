@@ -34,7 +34,8 @@ export const packed = (parts: string[]): Plugin => ({
 				const inside = gzipSync(one.code, { level: 9 }).toString('base64');
 				one.code = `let all;
 const open = () => (all ??= (async () => {
-	const said = ${JSON.stringify(inside)};
+	// En una lista y no suelto: al empaquetar, botzcore copiaría el texto entero en cada sitio donde se usa.
+	const [said] = [${JSON.stringify(inside)}, 0].filter(Boolean);
 	// De golpe donde el navegador sabe: letra a letra es más de un tercio de lo que tarda en abrirse.
 	const bytes = Uint8Array.fromBase64?.(said) ?? Uint8Array.from(atob(said), (letter) => letter.charCodeAt(0));
 	const code = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).blob();

@@ -9,7 +9,7 @@
 		"test": "bun test tests",
 		"types": "svelte-check --tsconfig ./tsconfig.json",
 		"check": "svelte-check --tsconfig ./tsconfig.json && bun test tests && vite build && botzcore plugin check",
-		"pack": "vite build && botzcore plugin pack"
+		"pack": "vite build && botzcore plugin pack && bun scripts/peso.ts"
 	},
 	"devDependencies": {
 		"@ark-ui/svelte": "^5.25.2",

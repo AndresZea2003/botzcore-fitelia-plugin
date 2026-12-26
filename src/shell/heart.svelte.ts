@@ -1,6 +1,7 @@
-import { looksOwed, previewOf, type AccountPasskey, type AccountSession } from '@botzcore/ui';
+import { looksOwed, type AccountPasskey, type AccountSession, type DraftPlace, type Written } from '@botzcore/ui';
 import { untrack } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { shrink } from '../fit/media.ts';
 import { places } from './places.svelte.ts';
 
 // Los bots de verdad: los de la persona en botzcore, en la máquina que guarda sus datos. Se habla con ese motor como lo hace la app de
@@ -11,7 +12,7 @@ import { places } from './places.svelte.ts';
 export type Core = { id: string; name: string; created: number; rules: string; look?: string | null; /** En qué máquina contesta, si se le dio una. */ machine?: string | null };
 /** Un archivo que un bot señala en lo que dice. */
 export type Pointed = { name: string; kind: string; size: number };
-export type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; pointed?: Pointed[]; files?: Attached[] };
+export type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; pointed?: Pointed[]; files?: Attached[]; /** Si no lo dijo la persona, sino otro bot. */ sender?: unknown };
 /** Un archivo que va con algo que se dice: `preview` es su imagen pequeña, si la tiene. */
 export type Attached = { id: string; name: string; kind: string; size: number; preview?: string };
 /** Cómo está el navegador de un bot: encendido, apagado, sin activar (así está hasta que la persona se lo da) o por qué no se sabe. */
@@ -32,6 +33,8 @@ export type Talk = {
 	replying?: string;
 	/** Por qué no contestó la última vez, en palabras de la persona. */
 	why?: string;
+	/** Lo último que se le dijo, si se quedó sin respuesta y botzcore puede volver a intentarla. */
+	owed?: string;
 	/** Cuántas veces ha acabado de contestar desde que se le oye. */
 	ended: number;
 };
@@ -41,14 +44,9 @@ type Session = { id: string; bot: string; name: string | null; machine?: string 
 type Which = 'browser' | 'computer';
 /** Un plugin de un entorno: `at` es su enlace. */
 type Plugin = { id: string; version: string; at?: string; added?: boolean; on?: boolean };
-type Told =
-	| { tell: 'sessions'; bot: string; sessions: Session[] }
-	| { tell: 'begun'; session: Session }
-	| { tell: 'led'; bot: string; session: string; machine: string | null }
-	| { tell: 'chat'; bot: string; session: string; spoken: Said[]; replying: string | null }
-	| { tell: 'said'; bot: string; session: string; spoken: Said }
-	| { tell: 'replying'; bot: string; session: string; text: string }
-	| { tell: 'replied'; bot: string; session: string; why: string | null };
+type Told = { tell: 'sessions'; bot: string; sessions: Session[] } | { tell: 'begun'; session: Session } | { tell: 'chat'; bot: string; session: string; replying: string | null } | { tell: 'replied' | 'said' | 'replying' | 'led' | 'earlier' | 'chat.removed' | 'chat.cut'; bot: string; session: string };
+/** Una conversación, como la lleva el motor que reparte botzcore. */
+type Kept = { spoken: Said[]; replying?: string; why?: string; /** La pregunta que se quedó sin respuesta sin saberse por qué. */ interrupted?: string; machine?: string; /** Lo primero que se tiene, si aún falta lo de antes. */ older?: string; largest?: number };
 interface Engine {
 	readonly link: Link;
 	readonly why?: string;
@@ -60,6 +58,21 @@ interface Engine {
 	readonly listed: boolean;
 	connect(): Promise<string | undefined>;
 	ask(ask: { ask: string; [more: string]: unknown }): Promise<string | undefined>;
+	/** Qué idioma habla: lo que uno de antes no entiende, no lo contesta. */
+	readonly protocol?: number;
+	/** Las conversaciones que se han mirado, por su id, y al día mientras dure la línea. */
+	readonly talks: Record<string, Kept>;
+	list(bot: string): Promise<string | undefined>;
+	lookAt(bot: string, session?: string): Promise<string | undefined>;
+	earlier?(bot: string, session?: string): Promise<string | undefined>;
+	say(bot: string, text: string, files?: Attached[], session?: string): Promise<string | undefined>;
+	hush(bot: string, session?: string): Promise<string | undefined>;
+	finish(bot: string, session: string): Promise<string | undefined>;
+	/** Lo que se está escribiendo en una conversación, que botzcore guarda. */
+	drafted(bot: string, session?: string): Promise<Written>;
+	draft(bot: string, text: string | undefined, files: Attached[], session?: string): Promise<string | undefined>;
+	written?(bot: string, heard: (written: Written) => void, session?: string): () => void;
+	drop(bot: string, file: string): Promise<string | undefined>;
 	/** Los archivos que ya están enteros en esta página, por su id: de dónde se ven. */
 	readonly wholes: Record<string, string>;
 	put(bot: string, file: File, held: (bytes: number) => void): Promise<Attached>;
@@ -133,7 +146,15 @@ export const sessionName = 'Fitelia';
 export const groupName = (name: string) => `${sessionName}: ${name}`.slice(0, 60);
 const ours = (name: string | null) => !!name && (name === sessionName || name.startsWith(`${sessionName}: `));
 const key = (bot: string, session: string) => `${bot}/${session}`;
-const said = ({ id, by, text, at, pointed, files }: Said): Said => ({ id, by, text, at, ...(files?.length && { files: files.map(({ id, name, kind, size, preview }) => ({ id, name, kind, size, ...(preview && { preview }) })) }), ...(pointed?.length && { pointed: pointed.map(({ name, kind, size }) => ({ name, kind, size })) }) });
+/** Desde qué idioma del motor sabe volver a intentar una respuesta. */
+const retries = 31;
+
+/** Una foto del teléfono pesa veinte veces más de lo que hace falta; un gif o un dibujo, como estén. */
+async function light(file: File): Promise<File> {
+	if (!/^image\/(jpeg|png|webp|heic|avif)$/.test(file.type)) return file;
+	const { file: got } = await shrink(file, 1600).catch(() => ({ file }));
+	return got instanceof File ? got : new File([got], file.name.replace(/\.\w+$/, '.webp'), { type: got.type });
+}
 
 /** Por qué una máquina no da todavía navegador. */
 const setups: Record<string, string> = {
@@ -147,10 +168,10 @@ class Heart {
 	#talks = new SvelteMap<string, Talk>();
 	/** A qué motor se le preguntó: si es otro, se empieza de nuevo. */
 	#of?: Engine;
-	#asked = new Set<string>();
+	#asked = new Map<string, Promise<unknown>>();
 	#begun?: Session;
 	/** De qué bots se saben ya sus conversaciones: antes, no se empieza otra. */
-	#listed = new Set<string>();
+	#listed = new SvelteSet<string>();
 	/** De qué bots se quieren las conversaciones: los del equipo, y no todos los de la persona. */
 	#wanted = $state.raw<string[]>([]);
 	/** Lo que botzcore da a sus apps: aquí, para la cuenta. */
@@ -190,8 +211,7 @@ class Heart {
 				if (engine?.link !== 'open' || !engine.listed) return void this.#asked.clear();
 				for (const bot of this.#wanted) {
 					if (this.#asked.has(bot) || !engine.bots.some((one) => one.id === bot)) continue;
-					this.#asked.add(bot);
-					void engine.ask({ ask: 'session.list', bot });
+					this.#asked.set(bot, engine.list(bot));
 				}
 			});
 		});
@@ -208,42 +228,44 @@ class Heart {
 			const there = new Set(told.sessions.map(({ id }) => key(told.bot, id)));
 			for (const [at, talk] of this.#talks) if (talk.bot === told.bot && !there.has(at)) this.#talks.delete(at);
 			if (!this.#wanted.includes(told.bot)) return;
+			for (const one of told.sessions) if (ours(one.name)) this.#keep(engine, one);
 			this.#listed.add(told.bot);
-			for (const one of told.sessions) {
-				if (!ours(one.name)) continue;
-				this.#keep(one);
-				const at = key(one.bot, one.id);
-				if (this.#asked.has(at)) continue;
-				this.#asked.add(at);
-				void engine.ask({ ask: 'chat.look', bot: one.bot, session: one.id });
-			}
 			return;
 		}
 		if (told.tell === 'begun') {
-			if (!ours(told.session.name)) return;
 			this.#begun = told.session;
-			this.#keep(told.session);
-			this.#asked.add(key(told.session.bot, told.session.id));
-			const talk = this.#talks.get(key(told.session.bot, told.session.id));
-			if (talk) talk.read = true;
+			if (ours(told.session.name)) this.#keep(engine, told.session);
 			return;
 		}
-		if (!['led', 'chat', 'said', 'replying', 'replied'].includes(told.tell)) return;
+		if (!('session' in told)) return;
 		const talk = this.#talks.get(key(told.bot, told.session));
 		if (!talk) return;
-		if (told.tell === 'led') talk.machine = told.machine;
-		if (told.tell === 'chat') Object.assign(talk, { spoken: told.spoken.map(said), read: true, replying: told.replying ?? undefined, ended: talk.ended + (told.replying == null ? 1 : 0) });
-		if (told.tell === 'said') {
-			if (!talk.spoken.some(({ id }) => id === told.spoken.id)) talk.spoken.push(said(told.spoken));
-			talk.why = undefined;
-		}
-		if (told.tell === 'replying') talk.replying = told.text;
-		if (told.tell === 'replied') Object.assign(talk, { replying: undefined, ended: talk.ended + 1, why: told.why ? words(told.why) : undefined });
+		if (told.tell === 'replied' || (told.tell === 'chat' && told.replying == null)) talk.ended++;
+		this.#follow(engine, talk);
 	}
-	#keep({ id, bot, name, machine }: Session) {
-		const there = this.#talks.get(key(bot, id));
+	/** Se queda con una conversación, y mira lo que hay en ella. */
+	#keep(engine: Engine, { id, bot, name, machine }: Session) {
+		const at = key(bot, id);
+		const there = this.#talks.get(at);
 		if (there) Object.assign(there, { name, machine });
-		else this.#talks.set(key(bot, id), watched<Talk>({ bot, session: id, name, machine, spoken: [], read: false, ended: 0 }));
+		else this.#talks.set(at, watched<Talk>({ bot, session: id, name, machine, spoken: [], read: false, ended: 0 }));
+		if (!this.#asked.has(at)) this.#asked.set(at, engine.lookAt(bot, id));
+	}
+	/**
+	 * Lo que pasa en una conversación lo lleva el motor que reparte botzcore. Aquí se queda lo último que se supo, porque él lo olvida
+	 * cuando se corta la línea, y lo hablado se puede leer también sin conexión.
+	 */
+	#follow(engine: Engine, talk: Talk, whole = false) {
+		const now = engine.talks[talk.session];
+		if (!now) return;
+		// El motor puede volver a traer solo lo último: lo de antes se pide, y mientras tanto queda lo que había.
+		if (now.older && !whole && engine.earlier) void engine.earlier(talk.bot, talk.session).then((why) => why && why !== 'away' && this.#follow(engine, talk, true));
+		else [talk.spoken, talk.read] = [now.spoken, true];
+		const last = now.spoken.at(-1);
+		talk.replying = now.replying;
+		talk.why = now.why ? words(now.why) : undefined;
+		if (now.machine) talk.machine = now.machine;
+		talk.owed = last?.by === 'person' && !last.sender && now.replying === undefined && (now.why || now.interrupted === last.id) && (engine.protocol ?? 0) >= retries ? last.id : undefined;
 	}
 
 	get #engine() {
@@ -267,13 +289,14 @@ class Heart {
 	/** La de un grupo, que se busca por la suya y por ninguna otra. */
 	talkIn = (bot: string, session?: string): Talk | undefined => (session ? this.#talks.get(key(bot, session)) : undefined);
 
-	async #do(ask: { ask: string; [more: string]: unknown }) {
+	async #through(does: (engine: Engine) => Promise<string | undefined>) {
 		await places.sure;
 		const engine = this.#engine;
 		if (engine?.link !== 'open') throw new Error(words('away'));
-		const refused = await engine.ask(ask);
+		const refused = await does(engine);
 		if (refused) throw new Error(words(refused));
 	}
+	#do = (ask: { ask: string; [more: string]: unknown }) => this.#through((engine) => engine.ask(ask));
 	/** Crea un bot en botzcore, con su cara y sus reglas. Su id. */
 	async create(name: string, look: string, rules: string): Promise<string> {
 		const before = new Set(this.bots.map((one) => one.id));
@@ -316,16 +339,32 @@ class Heart {
 		await this.#do({ ask: 'session.begin', bot, name });
 		const begun = this.#begun as Session | undefined;
 		if (begun?.bot !== bot) throw new Error(words('missing'));
+		// El motor solo lleva la cuenta de las que se han mirado: hasta entonces no se le dice nada.
+		await this.#asked.get(key(bot, begun.id));
 		return begun.id;
 	}
 	say(bot: string, session: string, text: string, files: Attached[] = []) {
 		const talk = this.#talks.get(key(bot, session));
 		if (talk) talk.why = undefined;
-		return this.#do({ ask: 'chat.say', bot, session, text, ...(files.length && { files }) });
+		return this.#through((engine) => engine.say(bot, text, files, session));
 	}
-	stop = (bot: string, session: string) => this.#do({ ask: 'chat.stop', bot, session });
+	/** Vuelve a intentar la respuesta que no llegó, sin decirlo otra vez. */
+	async again(bot: string, session: string) {
+		const talk = this.#talks.get(key(bot, session));
+		const last = talk?.spoken.at(-1);
+		if (!talk?.owed || talk.owed !== last?.id) return;
+		await this.#through(async (engine) => {
+			const refused = await engine.ask({ ask: 'chat.retry', bot, session, question: last.id });
+			if (refused !== 'stale') return refused;
+			// Ya no es lo último: se mira qué hay. Si nadie contestó, se dice de nuevo.
+			const wrong = await engine.lookAt(bot, session);
+			if (wrong || engine.talks[session]?.spoken.at(-1)?.by !== 'person') return wrong;
+			return engine.say(bot, last.text, last.files, session);
+		});
+	}
+	stop = (bot: string, session: string) => this.#through((engine) => engine.hush(bot, session));
 	/** La quita: botzcore la guarda treinta días en su papelera. */
-	end = (bot: string, session: string) => this.#do({ ask: 'session.remove', bot, session });
+	end = (bot: string, session: string) => this.#through((engine) => engine.finish(bot, session));
 
 	// La agenda de botzcore y lo que recuerda cada bot. Quien las lleva es fit/agenda.svelte.ts.
 	/** Si esta versión de botzcore las tiene. */
@@ -352,16 +391,10 @@ class Heart {
 		for (const one of this.account?.email.toLowerCase() ?? '') sum = Math.imul(sum ^ one.codePointAt(0)!, 0x01000193) >>> 0;
 		return sum.toString(36);
 	}
-	/** Lo que dice un mensaje de otra conversación de botzcore: la mira entera, y no se queda con ella. */
+	/** Lo que dice un mensaje de otra conversación de botzcore: la mira entera. */
 	async lookup(bot: string, session: string, id: string): Promise<string | undefined> {
-		const at = key(bot, session);
-		if (!this.#talks.has(at)) this.#keep({ id: session, bot, name: null });
-		await this.#do({ ask: 'chat.look', bot, session });
-		const find = () => this.#talks.get(at)?.spoken.find((one) => one.id === id)?.text;
-		for (let tries = 0; tries < 30 && !this.#talks.get(at)?.read; tries++) await new Promise((done) => setTimeout(done, 100));
-		const text = find();
-		if (this.#talks.get(at)?.name === null) this.#talks.delete(at);
-		return text;
+		await this.#through((engine) => engine.lookAt(bot, session));
+		return this.#engine?.talks[session]?.spoken.find((one) => one.id === id)?.text;
 	}
 
 	/** Qué versión hay de un plugin. Con `now`, la de su enlace en este momento. */
@@ -418,12 +451,38 @@ class Heart {
 		if (told?.email) this.account = { email: told.email, owner: !!told.owner };
 	}
 
-	/** Deja un archivo en botzcore, para decirlo con un mensaje. `held` cuenta cuánto lleva. */
-	async put(bot: string, file: File, held: (bytes: number) => void): Promise<Attached> {
-		const engine = this.#engine;
-		if (engine?.link !== 'open') throw new Error(words('away'));
-		const [kept, preview] = await Promise.all([engine.put(bot, file, held), previewOf(file).catch(() => undefined)]);
-		return { ...kept, ...(preview && { preview }) };
+	/** Lo escrito en un chat que aún no tiene conversación en botzcore: pasa a ella en cuanto la haya. */
+	readonly #loose = new Map<string, { text: string; files: Attached[] }>();
+	/**
+	 * Dónde se guarda lo que se está escribiendo en un chat, con sus archivos: en su conversación de botzcore, así que sigue ahí al volver,
+	 * también desde otro aparato. Antes de haberla, solo aquí. Nada, mientras no se sabe si la hay o botzcore no contesta.
+	 */
+	writing(chat: string, bot: string, session?: string): DraftPlace | undefined {
+		const at = this.#engine;
+		if (at?.link !== 'open' || !this.#listed.has(bot)) return;
+		const engine = () => this.#engine ?? at;
+		const left = session && this.#loose.get(chat);
+		if (left) this.#loose.delete(chat);
+		if (left && (left.text || left.files.length)) void engine().draft(bot, left.text, left.files, session);
+		return {
+			key: chat,
+			longest: 8000,
+			largest: session ? at.talks[session]?.largest : undefined,
+			carrier: {
+				put: async (file, held) => {
+					const small = await light(file);
+					return engine().put(bot, small, (bytes) => held((bytes / Math.max(1, small.size)) * file.size)).catch(() => {
+						throw new Error('No se pudo adjuntar');
+					});
+				},
+				drop: (id) => engine().drop(bot, id),
+				bring: (file) => engine().bring(bot, file, true),
+				whole: (id) => engine().wholes[id],
+				drafted: async () => (session ? engine().drafted(bot, session) : { text: '', files: [] }),
+				draft: async (text, files) => (session ? engine().draft(bot, text, files, session) : this.#loose.set(chat, { text, files })),
+				written: (heard) => (session && at.written?.(bot, heard, session)) || (() => undefined)
+			}
+		};
 	}
 	/** De dónde se ve entero un archivo de lo dicho, si ya está aquí. */
 	whole = (id: string): string | undefined => this.#engine?.wholes[id];

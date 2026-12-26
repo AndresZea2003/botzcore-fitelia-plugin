@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '../shell/route.svelte';
-	import { Button, Modal, TextField } from '@botzcore/ui';
+	import { Button, Checkbox, Modal, TextField } from '@botzcore/ui';
 	import { untrack } from 'svelte';
 	import { fit } from '../fit/fit.svelte';
 	import { shell } from './shell.svelte';
@@ -39,7 +39,7 @@
 			<legend>Quiénes están</legend>
 			{#if fit.bots.length < 2}<p class="quiet">Hacen falta al menos dos bots en el equipo.</p>{/if}
 			{#each fit.bots as bot (bot.id)}
-				<label><Face bot={bot.id} size={32} /><span class="who"><strong>{bot.name}</strong><span class="quiet cut">{bot.does}</span></span><input type="checkbox" value={bot.id} bind:group={bots} /></label>
+				<Checkbox checked={bots.includes(bot.id)} onchange={(to) => (bots = to ? [...bots, bot.id] : bots.filter((one) => one !== bot.id))}><span class="one"><Face bot={bot.id} size={32} /><span class="who"><strong>{bot.name}</strong><span class="quiet cut">{bot.does}</span></span></span></Checkbox>
 			{/each}
 		</fieldset>
 	</form>
@@ -59,12 +59,19 @@
 		font-size: 0.875rem;
 		font-weight: 500;
 	}
-	label {
+	fieldset :global(.checkbox) {
+		display: flex;
+		gap: 0.75rem;
+	}
+	fieldset :global(.checkbox-label) {
+		flex: 1;
+		min-width: 0;
+	}
+	.one {
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
 		min-height: 3rem;
-		cursor: pointer;
 	}
 	.who {
 		display: grid;
@@ -74,10 +81,5 @@
 	strong {
 		font-size: 0.875rem;
 		font-weight: 500;
-	}
-	input[type='checkbox'] {
-		width: 1.125rem;
-		height: 1.125rem;
-		accent-color: var(--accent);
 	}
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Whole } from '@botzcore/ui';
+	import { weighed, Whole } from '@botzcore/ui';
 	import Download from '@lucide/svelte/icons/download';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import ImageIcon from '@lucide/svelte/icons/image';
@@ -33,7 +33,6 @@
 		}
 	}
 	const all = () => void Promise.all([...seen, ...rest.filter((it) => kindOf(it) === 'audio')].map(bring));
-	const size = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toLocaleString('es', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(bytes / 1000))} kB`);
 	async function download(file: Attached) {
 		if (!heart.whole(file.id)) await bring(file);
 		const href = heart.whole(file.id);
@@ -63,7 +62,7 @@
 	{:else}
 		<button type="button" class="card" onclick={() => void download(it)}>
 			<span class="paper"><FileText size={20} strokeWidth={1.75} /></span>
-			<span class="what"><strong class="cut">{it.name}</strong><span class="aside">{gone[it.id] ? 'Ya no está en botzcore' : size(it.size)}</span></span>
+			<span class="what"><strong class="cut">{it.name}</strong><span class="aside">{gone[it.id] ? 'Ya no está en botzcore' : weighed(it.size)}</span></span>
 			<Download size={18} strokeWidth={1.75} />
 		</button>
 	{/if}

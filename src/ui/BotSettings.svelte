@@ -9,9 +9,10 @@
 	import Smile from '@lucide/svelte/icons/smile';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import UserMinus from '@lucide/svelte/icons/user-minus';
-	import { crafts } from '../fit/crafts';
+	import { craftOf, crafts } from '../fit/crafts';
 	import { agenda } from '../fit/agenda.svelte';
 	import { fit } from '../fit/fit.svelte';
+	import { profiles } from '../fit/profiles.svelte';
 	import type { Bot } from '../fit/types';
 	import { home } from '../shell/given.svelte';
 	import { heart } from '../shell/heart.svelte';
@@ -21,8 +22,9 @@
 	import Rules from './Rules.svelte';
 	import { shell } from './shell.svelte';
 	import VoicePick from './VoicePick.svelte';
+	import { untrack } from 'svelte';
 
-	// Lo que un bot es. Su nombre, su aspecto y sus reglas son de botzcore, y al cambiarlos aquí cambian allí; en qué ayuda, su voz y lo que
+	// Lo que un bot es. Su nombre, su descripción, su aspecto y sus reglas son de botzcore, y al cambiarlos aquí cambian allí; en qué ayuda, su voz y lo que
 	// hace a su hora son de esta app.
 	const bot = $derived(fit.bot(shell.bot?.id));
 	// Al cerrarse se sigue viendo el que estaba, y no un diálogo vacío, mientras se va.
@@ -63,6 +65,17 @@
 		drawn = { id, look: to };
 		soon(() => heart.look(id, JSON.stringify(to)));
 	}
+	// Su descripción: se trae al abrirlo, por si se cambió en botzcore.
+	let about = $state<string>();
+	$effect(() => {
+		const id = shell.bot?.id;
+		about = undefined;
+		if (id && heart.link === 'open') untrack(() => void profiles.look(id, true).catch(() => undefined));
+	});
+	function tellAbout(id: string, text: string) {
+		about = text;
+		soon(() => profiles.keep(id, text));
+	}
 	const shut = () => (waiting?.now(), (shell.bot = undefined));
 	function out(id: string) {
 		shut();
@@ -82,7 +95,8 @@
 					<div class="parts">
 						{#if one.here}<TextField label="Nombre" problem={wrong}><input class="settings-input" bind:value={name} maxlength="40" autocomplete="off" spellcheck="false" aria-invalid={!!wrong} onchange={rename} /></TextField>
 						{:else}<p class="quiet">{one.name} ya no está en botzcore, así que no puede contestar.</p>{/if}
-						<TextField label="En qué ayuda" group><Select bind:value={member.craft} options={crafts.map(({ value, label }) => ({ value, label }))} label="En qué ayuda" /></TextField>
+						<TextField label="En qué ayuda" group><Select bind:value={() => member.craft, (to) => fit.retrain(one.id, to)} options={crafts.map(({ value, label }) => ({ value, label }))} label="En qué ayuda" /></TextField>
+						{#if one.here && profiles.able(one.id)}<TextField label="A qué se dedica" hint="Lo leen tus demás bots para saber cuándo consultarle. No pongas aquí datos de tu salud."><textarea class="settings-input" rows="3" maxlength="600" placeholder={craftOf(member.craft).about} value={about ?? profiles.of(one.id)} oninput={(event) => tellAbout(one.id, event.currentTarget.value)}></textarea></TextField>{/if}
 						<VoicePick bot={one} />
 						{#if one.here}<div class="actions"><Button icon={Phone} label="Llamar" look="bordered" onclick={() => (shut(), void call.start(one.id))} /><Button icon={ExternalLink} label="Verlo en botzcore" look="bordered" onclick={home} /></div>{/if}
 						<div class="actions leave">

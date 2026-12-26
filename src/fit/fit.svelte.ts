@@ -10,6 +10,7 @@ import { forget, leave, take } from './drafts.ts';
 import { dueNow, nextOf } from './jobs.ts';
 import { among, compose, cut, given, heardFrom, offered, passed, plainly, transcribed, wantsScreen, type Mark as About } from './pact.ts';
 import { routineOn, starter } from './plan.ts';
+import { profiles } from './profiles.svelte.ts';
 import { dayTicks, markId, marked } from './progress.ts';
 import { dayEnergy, energy, weightNow } from './sums.ts';
 import { blank, fresh, type Bot, type Craft, type Data, type Goal, type Group, type Habit, type Job, type Line, type Me, type Meal, type Member, type Proposal, type Room, type Routine, type Session, type Shows, type Step } from './types.ts';
@@ -295,11 +296,21 @@ class Fit {
 	async hire(name: string, craft: Craft, look: Look): Promise<string> {
 		const id = await heart.create(name, JSON.stringify(look), craftOf(craft).rules.join('\n'));
 		this.join(id, name, craft);
+		// Sin su descripción contesta igual: se puede poner en sus ajustes.
+		void profiles.keep(id, craftOf(craft).about).catch(() => undefined);
 		return id;
 	}
 	/** Mete en el equipo uno que ya existe. Sus reglas y su cara no se tocan. */
 	join(id: string, name: string, craft: Craft) {
 		if (!this.member(id)) this.data.team.push({ id, name, craft });
+	}
+	/** Le cambia el oficio. Si su descripción era la del de antes, pasa a la de este; la que escribió la persona no se toca. */
+	retrain(id: string, craft: Craft) {
+		const one = this.member(id);
+		if (!one || one.craft === craft) return;
+		const was = craftOf(one.craft).about;
+		one.craft = craft;
+		if (profiles.of(id) === was) void profiles.keep(id, craftOf(craft).about).catch(() => undefined);
 	}
 	fire(id: string) {
 		const bot = this.bot(id);
@@ -362,7 +373,36 @@ class Fit {
 		if (called?.mood === 'conferring') return called;
 		return this.doingOf(id) ?? this.data.groups.filter((one) => one.bots.includes(id)).map((one) => this.doingOf(id, one.id)).find(Boolean) ?? called;
 	};
-	troubleOf = (room: string) => this.troubles[room] ?? (this.group(room) ? undefined : this.talkOf(room)?.why);
+	troubleOf = (room: string) => this.troubles[room] ?? (this.group(room) ? undefined : (this.talkOf(room)?.why ?? (this.talkOf(room)?.owed ? 'Tu último mensaje se quedó sin respuesta.' : undefined)));
+	/** Quiénes de un chat se quedaron sin contestar lo último y pueden volver a intentarlo. */
+	owing = (room: string): string[] => (this.group(room)?.bots ?? [room]).filter((id) => !this.#waits(id, room) && this.bot(id)?.here && this.talkOf(id, room)?.owed);
+	/** Que vuelvan a intentar la respuesta que no llegó, uno tras otro. */
+	async again(room: string) {
+		const nth = (this.#rounds[room] = (this.#rounds[room] ?? 0) + 1);
+		const bots = this.owing(room);
+		this.troubles[room] = undefined;
+		for (const id of bots) {
+			const [talk, at] = [this.talkOf(id, room), `${room}/${id}`];
+			if (!talk || this.#rounds[room] !== nth) return;
+			this.#sent[at] = talk.ended;
+			try {
+				await heart.again(id, talk.session);
+			} catch (error) {
+				delete this.#sent[at];
+				this.troubles[room] = error instanceof Error ? error.message : String(error);
+				continue;
+			}
+			// Si ya había contestado en otro sitio, no hay nada que esperar.
+			if (this.talkOf(id, room)?.spoken.at(-1)?.by === 'bot') delete this.#sent[at];
+			await this.#ends(id, room);
+			const why = this.talkOf(id, room)?.why;
+			if (why && this.group(room)) this.troubles[room] = `${this.nameOf(id)}: ${why}`;
+		}
+	}
+	/** Espera a que un bot acabe de contestar en un chat. */
+	async #ends(id: string, room: string) {
+		for (let tries = 0; tries < 4800 && this.#waits(id, room); tries++) await new Promise((next) => setTimeout(next, 250));
+	}
 	/** Lo que se lleva escrito de lo que se está contestando. */
 	writingOf = (room: string) => {
 		const now = this.doingIn(room);
@@ -502,6 +542,8 @@ class Fit {
 		const nth = (this.#rounds[id] = (this.#rounds[id] ?? 0) + 1);
 		const turn = fresh();
 		const bots = this.group(id)?.bots ?? [];
+		// A qué se dedica cada uno, para contárselo a los demás.
+		for (const bot of bots) void profiles.look(bot).catch(() => undefined);
 		const named = (said: string) => bots.filter((bot) => mentionPartsOf(said).some((one) => one.mention?.ref === bot) || said.includes(`@${this.nameOf(bot)}`));
 		const first = only ?? named(text);
 		const turns = first.length ? [...first] : [...bots];
@@ -512,14 +554,14 @@ class Fit {
 					const [bot, group, said] = [turns[at], this.group(id), this.room(id)?.said ?? []];
 					if (!group) break;
 					const since = said.slice(said.findLastIndex((one) => one.by === bot) + 1).filter((one) => one.id !== turn && !one.call);
-					const others = group.bots.filter((one) => one !== bot).map((one) => ({ name: this.nameOf(one), does: this.bot(one)?.does ?? '' }));
+					const others = group.bots.filter((one) => one !== bot).map((one) => ({ name: this.nameOf(one), does: profiles.of(one) || (this.bot(one)?.does ?? '') }));
 					// Lo que ya oyó uno, los demás lo leen.
 					const words = mark.voice ? cut(said.find((one) => one.id === turn)?.text ?? '', 1500) : '';
 					const did = await this.#tell(bot, id, text, { ...mark, turn, ...(words && { words }) }, files, among(group.name, others, since.map((one) => ({ who: one.by === 'yo' ? 'La persona' : this.nameOf(one.by), text: one.text || '(una nota de voz)' })), !at || first.includes(bot)));
 					any ||= did;
 					if (at === 0) done(did);
 					if (!did) continue;
-					for (let tries = 0; tries < 4800 && this.#waits(bot, id); tries++) await new Promise((next) => setTimeout(next, 250));
+					await this.#ends(bot, id);
 					const talk = this.talkOf(bot, id);
 					if (talk?.why) this.troubles[id] = `${this.nameOf(bot)}: ${talk.why}`;
 					const answer = talk?.spoken.at(-1);

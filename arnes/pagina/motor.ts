@@ -2,8 +2,11 @@
 type Bot = { id: string; name: string; created: number; rules: string; look?: string | null; machine?: string | null };
 type Attached = { id: string; name: string; kind: string; size: number };
 type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; files?: Attached[] };
-type Known = { link: string; why?: string; bots: Bot[]; listed: boolean };
-type Session = { id: string; bot: string; name: string | null; spoken: Said[] };
+type Talk = { spoken: Said[]; replying?: string; why?: string; interrupted?: string; older?: string };
+type Known = { link: string; why?: string; bots: Bot[]; listed: boolean; talks: Record<string, Talk>; wholes: Record<string, string> };
+/** `fallo` es por qué no se contestó lo último: botzcore lo recuerda también al volver a abrir. */
+type Session = { id: string; bot: string; name: string | null; spoken: Said[]; fallo?: string };
+type Draft = { text: string; files: Attached[] };
 // Los bots y lo hablado son de cada entorno: el que haya al conectarse, que es lo que hace una línea de verdad.
 let at = 'e-personal';
 const read = <T>(name: string, or: T): T => JSON.parse(localStorage.getItem(`arnes:${at}:${name}`) ?? 'null') ?? or;
@@ -16,7 +19,7 @@ const mode = () => sessionStorage.motor ?? '';
 const assigned = () => read<string[]>('navegadores', []);
 
 export const here = () => ({ at: 'aqui' });
-export const unknown = (): Known => ({ link: 'reaching', bots: [], listed: false });
+export const unknown = (): Known => ({ link: 'reaching', bots: [], listed: false, talks: {}, wholes: {} });
 
 const block = (what: unknown) => `\n\n\`\`\`fitelia\n${JSON.stringify(what)}\n\`\`\``;
 function answer(said: string, bot: Bot, files: Attached[], bots: Bot[]): string {
@@ -61,7 +64,7 @@ const pages = new Set<string>();
 
 // La agenda y la memoria de cada bot, con las reglas de botzcore (engine/src/bots/agenda.rs): versiones que caducan, trabajos con y sin
 // navegador, y una papelera que se lleva lo programado. `sessionStorage.agenda`: sin (un botzcore anterior), elsewhere o denied (no la da),
-// falla (acepta mirar pero no cambiar) y silencio (lo hecho se calla). `ahora(id)`, en la consola, adelanta uno: le toca ya.
+// falla (acepta mirar pero no cambiar) silencio (lo hecho se calla) y tarde (el mensaje llega 3 s antes de que se anote). `ahora(id)`, en la consola, adelanta uno: le toca ya.
 const day = 86_400_000;
 const pending = (one: Trabajo) => ['active', 'paused', 'running'].includes(one.phase);
 type Trabajo = { id: string; bot: string; session: string; desktop: boolean; plan: any; phase: string; anchor: null; recipient?: string; due: number | null; checked: number | null; status: string; message: string | null; version: string; collected: boolean; digest: boolean; saved: boolean; texto?: string };
@@ -83,7 +86,44 @@ export class Engine {
 	#stops = new Set<string>();
 	/** El que solo mira qué plugins hay en un entorno: no es el de esta página. */
 	#quiet: boolean;
-	readonly wholes: Record<string, string> = {};
+	get wholes() { return this.known.wholes; }
+	get talks() { return this.known.talks; }
+	/** `sessionStorage.idioma`: el de un botzcore anterior, que no sabe volver a intentar (menos de 31). */
+	get protocol() { return Number(sessionStorage.idioma ?? 42); }
+	list(bot: string) { return this.ask({ ask: 'session.list', bot }); }
+	lookAt(bot: string, session?: string) { return this.ask({ ask: 'chat.look', bot, session }); }
+	/** Lo anterior a lo que hay, como lo da botzcore cuando solo trajo lo último. */
+	async earlier(bot: string, session: string) {
+		const before = this.talks[session]?.older;
+		if (!before) return;
+		await wait(150);
+		const all = read<Session[]>('sesiones', []).find((it) => it.id === session)?.spoken ?? [];
+		const at = all.findIndex((it) => it.id === before);
+		this.#tell({ tell: 'earlier', bot, session, before, spoken: all.slice(Math.max(0, at - 2), at), older: at > 2 ? all[at - 2].id : undefined });
+	}
+	say(bot: string, text: string, files: Attached[] = [], session?: string) { return this.ask({ ask: 'chat.say', bot, session, text, files }); }
+	hush(bot: string, session?: string) { return this.ask({ ask: 'chat.stop', bot, session }); }
+	finish(bot: string, session: string) { return this.ask({ ask: 'session.remove', bot, session }); }
+	async drafted(_: string, session?: string): Promise<Draft> { return await wait(60), read<Record<string, Draft>>('borradores', {})[session!] ?? { text: '', files: [] }; }
+	async draft(_: string, text: string, files: Attached[], session?: string) {
+		const { [session!]: __, ...rest } = read<Record<string, Draft>>('borradores', {});
+		write('borradores', text || files.length ? { ...rest, [session!]: { text, files } } : rest);
+		return undefined;
+	}
+	#written = new Map<string, (written: Draft) => void>();
+	written(_: string, heard: (written: Draft) => void, session?: string) { return this.#written.set(session!, heard), () => void this.#written.delete(session!); }
+	async drop() { (globalThis as any).soltados = ((globalThis as any).soltados ?? 0) + 1; return undefined; }
+	/** Lo apunta antes de contarlo, como el motor de verdad: es él quien lleva las conversaciones, y las olvida si se corta la línea. */
+	#tell(told: Record<string, any>) {
+		const talk = this.talks[told.session];
+		if (told.tell === 'chat') this.talks[told.session] = { spoken: told.spoken, replying: told.replying ?? undefined, why: told.why, interrupted: told.interrupted, older: told.older };
+		if (talk && told.tell === 'earlier') (talk.spoken = [...told.spoken, ...talk.spoken]), (talk.older = told.older);
+		if (talk && told.tell === 'said') talk.spoken.push(told.spoken), (talk.why = undefined);
+		if (talk && told.tell === 'chat.removed') talk.spoken = talk.spoken.filter((one) => !told.messages.includes(one.id));
+		if (talk && told.tell === 'replying') (talk.replying = told.text), (talk.why = talk.interrupted = undefined);
+		if (talk && told.tell === 'replied') (talk.replying = undefined), (talk.why = told.why ?? undefined);
+		this.heard(told);
+	}
 	async put(_: string, file: File, held: (bytes: number) => void): Promise<Attached> {
 		if (sessionStorage.roto) throw new Error('De prueba: no llega.');
 		for (const part of [0.3, 0.7, 1]) await wait(120), held(Math.round(file.size * part));
@@ -170,8 +210,9 @@ export class Engine {
 			if (sessionStorage.agenda === 'silencio') { put({ ...after, status: 'Guardado para el resumen', collected: true, saved: true, texto: text }); continue; }
 			const spoken: Said = { id: crypto.randomUUID(), by: 'bot', text, at: Date.now() };
 			write('sesiones', read<Session[]>('sesiones', []).map((it) => (it.id === one.session ? { ...it, spoken: [...it.spoken, spoken] } : it)));
+			if (sessionStorage.agenda === 'tarde') this.#tell({ tell: 'said', bot: one.bot, session: one.session, spoken }), await wait(3000);
 			put({ ...after, status: 'Entregado en el chat', message: spoken.id });
-			this.heard({ tell: 'said', bot: one.bot, session: one.session, spoken });
+			if (sessionStorage.agenda !== 'tarde') this.#tell({ tell: 'said', bot: one.bot, session: one.session, spoken });
 		}
 	}
 	get mind() { return sessionStorage.agenda === 'sin' ? undefined : (bot: string, change: any) => this.#mind(bot, change); }
@@ -182,9 +223,9 @@ export class Engine {
 		if (change.kind !== 'list') {
 			const one = all.find((it) => it.bot === bot && it.key === change.key);
 			if ((one?.revision ?? '') !== change.revision) return { refused: 'stale' };
-			if (change.kind === 'save' && (!change.text.trim() || change.text.length > 4000)) return { refused: 'unsaid' };
+			if (change.kind === 'save' && (!change.text.trim() || change.text.length > (change.mode === 'profile' ? 600 : 4000))) return { refused: 'unsaid' };
 			all = all.filter((it) => it !== one);
-			if (change.kind === 'save') all.push({ bot, key: one?.key ?? crypto.randomUUID(), revision: crypto.randomUUID(), kind: change.mode, text: change.text });
+			if (change.kind === 'save') all.push({ bot, key: one?.key ?? (change.mode === 'profile' ? 'profile' : crypto.randomUUID()), revision: crypto.randomUUID(), kind: change.mode, text: change.text });
 			write('memoria', all);
 			(globalThis as any).memorias = ((globalThis as any).memorias ?? 0) + 1;
 		}
@@ -266,6 +307,14 @@ export class Engine {
 	get bots() { return this.known.bots; }
 	get listed() { return this.known.listed; }
 	async connect() {
+		if (!this.#quiet) (globalThis as any).linea = {
+			corta: () => ((this.known.link = 'away'), (this.known.talks = {})),
+			vuelve: () => this.connect(),
+			/** Solo lo último, como cuando botzcore vuelve a pedir una conversación. */
+			pagina: (session: string) => { const { bot, spoken } = read<Session[]>('sesiones', []).find((it) => it.id === session)!; this.#tell({ tell: 'chat', bot, session, spoken: structuredClone(spoken.slice(-2)), replying: null, older: spoken.length > 2 ? spoken.at(-2)!.id : undefined }); },
+			quita: (bot: string, session: string, id: string) => (write('sesiones', read<Session[]>('sesiones', []).map((it) => (it.id === session ? { ...it, spoken: it.spoken.filter((one) => one.id !== id) } : it))), this.#tell({ tell: 'chat.removed', bot, session, messages: [id] })),
+			escribe: (session: string, text: string) => this.#written.get(session)?.({ text, files: [] })
+		};
 		this.known.link = 'reaching';
 		await wait(mode() === 'lento' ? 5000 : 120);
 		if (mode() === 'fuera') return void (this.known.link = 'away');
@@ -301,31 +350,39 @@ export class Engine {
 			// La papelera se lleva lo programado en ella.
 			write('agenda', jobs().filter((it) => it.session !== ask.session));
 			this.heard({ tell: 'sessions', bot: ask.bot, sessions: sessions.filter((it) => it.bot === ask.bot && it.id !== ask.session).map(({ spoken: _, ...it }) => it) });
-		} else if (ask.ask === 'chat.look') this.heard({ tell: 'chat', bot: ask.bot, session: ask.session, spoken: one?.spoken ?? [], replying: null });
+		} else if (ask.ask === 'chat.look') this.#tell({ tell: 'chat', bot: ask.bot, session: ask.session, spoken: structuredClone(one?.spoken ?? []), replying: null, why: one?.fallo && one.fallo !== 'nada' ? one.fallo : undefined, interrupted: one?.fallo === 'nada' ? one.spoken.at(-1)?.id : undefined });
 		else if (ask.ask === 'chat.stop') this.#stops.add(ask.session);
 		else if (ask.ask === 'chat.say') {
 			if (!one) return 'missing';
+			(globalThis as any).dichos = ((globalThis as any).dichos ?? 0) + 1;
 			void this.#talk(ask.bot, ask.session, ask.text, ask.files ?? []);
+		} else if (ask.ask === 'chat.retry') {
+			(globalThis as any).reintentos = ((globalThis as any).reintentos ?? 0) + 1;
+			const last = one?.spoken.at(-1);
+			if (!last || last.id !== ask.question || last.by !== 'person') return 'stale';
+			void this.#talk(ask.bot, ask.session, last.text, last.files ?? [], true);
 		} else return 'missing';
 	}
-	async #talk(bot: string, session: string, text: string, files: Attached[]) {
+	async #talk(bot: string, session: string, text: string, files: Attached[], again = false) {
+		const failing = (fallo?: string) => write('sesiones', read<Session[]>('sesiones', []).map((it) => (it.id === session ? { ...it, fallo } : it)));
+		failing();
 		const add = (by: 'person' | 'bot', text: string, files: Attached[] = []) => {
 			const spoken: Said = { id: crypto.randomUUID(), by, text, at: Date.now(), ...(files.length && { files }) };
 			write('sesiones', read<Session[]>('sesiones', []).map((it) => (it.id === session ? { ...it, spoken: [...it.spoken, spoken] } : it)));
-			this.heard({ tell: 'said', bot, session, spoken });
+			this.#tell({ tell: 'said', bot, session, spoken });
 		};
-		add('person', text, files);
-		this.heard({ tell: 'replying', bot, session, text: '' });
+		if (!again) add('person', text, files);
+		this.#tell({ tell: 'replying', bot, session, text: '' });
 		await wait(1100);
-		if (mode() === 'callado') return this.heard({ tell: 'replied', bot, session, why: 'bodiless' });
+		if (mode() === 'callado') return failing('bodiless'), this.#tell({ tell: 'replied', bot, session, why: 'bodiless' });
 		const whole = answer(text, this.known.bots.find((one) => one.id === bot)!, files, this.known.bots);
 		for (let at = 6; at < whole.length + 6; at += 6) {
 			if (this.#stops.delete(session)) break;
-			this.heard({ tell: 'replying', bot, session, text: whole.slice(0, at) });
+			this.#tell({ tell: 'replying', bot, session, text: whole.slice(0, at) });
 			await wait(28);
 		}
 		add('bot', whole);
-		this.heard({ tell: 'replied', bot, session, why: null });
+		this.#tell({ tell: 'replied', bot, session, why: null });
 	}
 }
 export class Engines {

@@ -108,7 +108,7 @@ export const passed = (text: string) => /^[\s"«(*_]*paso[\s.!»")*_]*$/i.test(t
 /** Lo que necesita saber un bot para hablar en un grupo: quién está y lo que se ha dicho desde que habló. */
 export function among(name: string, others: { name: string; does: string }[], said: { who: string; text: string }[], must: boolean): string[] {
 	return [
-		`Hablas en un grupo, «${cut(name, 60)}», con la persona y con estos bots: ${others.map((one) => `${one.name} (${cut(one.does, 60)})`).join(', ')}. Habla solo por ti, sin poner tu nombre delante, y aporta lo de tu oficio sin repetir lo que ya se dijo.`,
+		`Hablas en un grupo, «${cut(name, 60)}», con la persona y con estos bots: ${others.map((one) => `${one.name} (${cut(one.does, 120)})`).join(', ')}. Habla solo por ti, sin poner tu nombre delante, y aporta lo de tu oficio sin repetir lo que ya se dijo.`,
 		...(said.length ? ['Lo último que se dijo en el grupo:', ...said.slice(-10).map((one) => `${one.who}: ${cut(one.text.replace(/\s+/g, ' '), 300)}`)] : []),
 		...(must ? [] : ['Si no tienes nada que añadir, contesta solo: PASO'])
 	];

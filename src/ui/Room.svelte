@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Input, Markdown, Notice, Presence, type Attachment } from '@botzcore/ui';
+	import { Button, Drafting, Input, Markdown, Notice, Presence } from '@botzcore/ui';
 	import AppWindow from '@lucide/svelte/icons/app-window';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -16,7 +16,6 @@
 	import { craftOf } from '../fit/crafts';
 	import { clock, dayOf, daySaid, hour } from '../fit/days';
 	import { fit } from '../fit/fit.svelte';
-	import { shrink } from '../fit/media';
 	import type { Line, Room } from '../fit/types';
 	import { given, home } from '../shell/given.svelte';
 	import { heart, type Attached } from '../shell/heart.svelte';
@@ -95,69 +94,43 @@
 		});
 	});
 
-	let text = $state('');
+	// Lo que se escribe y sus archivos, como en cualquier chat de botzcore, que los guarda mientras tanto: siguen ahí al volver.
+	const place = $derived(heart.writing(room.id, room.bots[0], fit.talkOf(room.bots[0], room.id)?.session));
+	const drafting = new Drafting(() => place);
 	let field = $state<HTMLElement | null>(null);
 	let caret = $state<number | null>(null);
 	let input = $state<Input>();
 	let menu = $state<Mentions>();
 
-	// Lo que va con el mensaje: se deja en botzcore mientras se escribe, y sale cuando está.
-	type Bringing = Omit<Attachment, 'kept'> & { file: File; sent?: Attached };
-	let files = $state.raw<Bringing[]>([]);
-	const coming = $derived(files.some((one) => !one.sent && !one.trouble));
-	let nth = 0;
-	const largest = 25_000_000;
-	/** La nota de voz recién grabada, que sale sola en cuanto está en botzcore. Si no llega, se queda en el campo para reintentarla. */
-	let going = 0;
-	const change = (key: number, what: Partial<Bringing>) => (files = files.map((one) => (one.key === key ? { ...one, ...what } : one)));
-	function attach(given: File[]) {
-		const taken = given.slice(0, Math.max(0, 10 - files.length));
-		for (const file of taken) {
-			const key = ++nth;
-			const whole = /^(image|video|audio)\//.test(file.type) ? URL.createObjectURL(file) : undefined;
-			files = [...files, { key, file, name: file.name, type: file.type, size: file.size, held: 0, whole, ...(file.type.startsWith('image/') && { preview: whole }), ...(file.size > largest && { trouble: 'Pesa más de 25 MB' }) }];
-			if (file.size <= largest) void put(key, file);
-		}
-		return given.length - taken.length;
-	}
-	async function put(key: number, file: File) {
-		change(key, { trouble: undefined, again: undefined, held: 0 });
-		try {
-			let small = file;
-			// Una foto del teléfono pesa veinte veces más de lo que hace falta; un gif o un dibujo, como estén.
-			if (/^image\/(jpeg|png|webp|heic|avif)$/.test(file.type)) {
-				const { file: got } = await shrink(file, 1600).catch(() => ({ file }));
-				small = got instanceof File ? got : new File([got], file.name.replace(/\.\w+$/, '.webp'), { type: got.type });
-			}
-			const sent = await heart.put(room.bots[0], small, (held) => change(key, { size: small.size, held: Math.min(held, small.size - 1) }));
-			change(key, { sent, held: small.size });
-			if (key === going) (presence.sent(), send());
-		} catch {
-			change(key, { trouble: 'No se pudo adjuntar', again: true });
-		}
-	}
+	/** La nota de voz recién grabada sale sola en cuanto está en botzcore. Si no llega, se queda en el campo para reintentarla. */
+	let going = $state(false);
 	function note(file: File) {
-		going = nth + 1;
-		attach([file]);
+		drafting.attach([file]);
+		going = true;
 	}
-	const detach = (key: number) => (files = files.filter((one) => one.key !== key));
-	const shownFiles = $derived(files.map(({ file: _, sent, ...one }): Attachment => ({ ...one, ...(sent && { kept: { id: sent.id, name: sent.name, type: sent.kind, size: sent.size } }) })));
+	$effect(() => {
+		if (!going) return;
+		const [one] = drafting.files;
+		if (one && !one.kept) return;
+		going = false;
+		if (one) untrack(() => (presence.sent(), send()));
+	});
 
-	function send(words = text) {
-		const attached = files.flatMap((one) => one.sent ?? []);
-		if ((!words.trim() && !attached.length) || now || coming) return;
-		if (calling && call.speaking) call.interrupt();
-		const had = files;
+	function send() {
+		if (now) return;
+		const taken = drafting.take();
+		if (!taken) return;
+		const { text, files } = taken;
 		// Un audio solo es algo que se dice: el bot lo oye y deja escrito lo que dice.
-		const voice = !words.trim() && attached.length === 1 && attached[0].kind.startsWith('audio/');
-		void fit.ask(room.id, words, { ...(about && { routine: about.id }), ...(calling && { spoken: true }), ...(voice && { voice }) }, attached).then((did) => {
-			if (did) return;
-			if (!text) text = words;
-			if (!files.length) files = had;
+		void say(text, files, !text && files.length === 1 && files[0].kind.startsWith('audio/')).then((did) => {
+			if (!did && !drafting.text && !drafting.files.length) taken.back();
 		});
-		text = '';
-		files = [];
 	}
+	function say(text: string, files: Attached[] = [], voice = false) {
+		if (calling && call.speaking) call.interrupt();
+		return fit.ask(room.id, text, { ...(about && { routine: about.id }), ...(calling && { spoken: true }), ...(voice && { voice }) }, files);
+	}
+	const owing = $derived(fit.owing(room.id).length > 0);
 	/** Lo que pidió el bot al que se le está activando su navegador. */
 	let lent = $state<string>();
 	async function lend(line: string) {
@@ -255,21 +228,21 @@
 				{/each}
 				{#if writing}<div class="run"><div class="line"><div class="bubble tail">{#if room.name && now}<p class="bot"><Face bot={now.bot} size={18} />{fit.nameOf(now.bot)}</p>{/if}<div class="words rich"><Markdown text={called(writing)} growing /></div></div></div></div>
 				{:else if now}<p class="day busy" role="status"><Face bot={now.bot} size={22} live />{room.name ? `${fit.nameOf(now.bot)}: ` : ''}{now.words}…</p>{/if}
-				{#if trouble && !now}<Notice tone="warn">{trouble}{#snippet actions()}<Button look="bordered" size="small" label="Abrir botzcore" onclick={home} />{/snippet}</Notice>
+				{#if trouble && !now}<Notice tone="warn">{trouble}{#snippet actions()}{#if owing}<Button look="primary" size="small" label="Volver a intentar" onclick={() => void fit.again(room.id)} />{/if}<Button look="bordered" size="small" label="Abrir botzcore" onclick={home} />{/snippet}</Notice>
 				{:else if far}<Notice tone="warn">botzcore no contesta ahora, así que {title} no puede responder. Lo demás de {given.name} sigue funcionando.</Notice>
-				{:else if !now && able && !lines.at(-1)?.screen}<div class="quick">{#if about}<span class="chip about">{about.name}</span>{/if}{#each asks as one (one)}<button type="button" class="chip" onclick={() => send(one)}>{one}</button>{/each}</div>{/if}
+				{:else if !now && able && !lines.at(-1)?.screen}<div class="quick">{#if about}<span class="chip about">{about.name}</span>{/if}{#each asks as one (one)}<button type="button" class="chip" onclick={() => void say(one)}>{one}</button>{/each}</div>{/if}
 			</div>
 		</div>
 			{/snippet}
 		</Options>
 		<form onsubmit={(event) => (event.preventDefault(), enter())}>
-			{#if room.name}<Mentions bind:this={menu} bots={fit.bots.filter((one) => room.bots.includes(one.id))} {text} {caret} put={(from, to, written, at) => input?.put(from, to, written, at)} />{/if}
+			{#if room.name}<Mentions bind:this={menu} bots={fit.bots.filter((one) => room.bots.includes(one.id))} text={drafting.text} {caret} put={(from, to, written, at) => input?.put(from, to, written, at)} />{/if}
 			<!-- El pie y su clase son lo que busca la pintura de los bots (toss/splashes.ts) para seguir las esquinas del campo. -->
 			<footer>
 				<Buddies {room} {presence} />
 				<div class="chat-entry">
-					<Input bind:this={input} {presence} bind:text bind:field bind:caret files={shownFiles} onattach={attach} ondetach={detach} onretry={(key) => { const one = files.find((it) => it.key === key); if (one) void put(key, one.file); }} onkey={(event) => menu?.key(event) ?? false} busy={!!now} longest={8000} faces={(id) => fit.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : far ? 'botzcore no contesta ahora.' : coming ? 'Espera a que se adjunte.' : undefined} placeholder={room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
-					<HoldNote empty={!text.trim() && !files.length && !now && able && !far} onnote={note} />
+					<Input bind:this={input} {presence} bind:text={drafting.text} bind:field bind:caret files={drafting.files} onattach={drafting.attach} ondetach={drafting.detach} onretry={drafting.retry} onkey={(event) => menu?.key(event) ?? false} busy={!!now} longest={8000} faces={(id) => fit.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : far ? 'botzcore no contesta ahora.' : undefined} placeholder={room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
+					<HoldNote empty={!drafting.text.trim() && !drafting.files.length && !now && able && !!place} onnote={note} />
 				</div>
 			</footer>
 		</form>

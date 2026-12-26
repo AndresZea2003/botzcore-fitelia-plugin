@@ -22,6 +22,10 @@ otro: se añade por su enlace, se enciende, y tiene su página en `/plugin/fitel
 - **La pantalla de un bot**, junto a su chat, para mirarla, tomar el control y devolverla. Un bot no tiene navegador hasta que la persona se lo
   activa: si lo necesita, lo pide en el chat (`wantsScreen` en `src/fit/pact.ts`) y ahí mismo se le da. Está en la máquina en que contesta
   (`machineOf` en `src/shell/heart.svelte.ts`).
+- **Lo que ya da botzcore, se usa.** Las conversaciones las lleva el motor de `/client.js` (`src/shell/heart.svelte.ts` solo guarda lo último que
+  se supo, para leerlo sin conexión); lo que se está escribiendo y sus archivos, `Drafting` de `@botzcore/ui`, que lo deja en botzcore; «Volver a
+  intentar» es su `chat.retry`; y a qué se dedica un bot es su descripción allí (`src/fit/profiles.svelte.ts`), que leen otros bots y por eso nunca
+  lleva datos de salud. Lo propio (llamadas, lanzar a los bots, lista de @, pantalla de un bot, nota de voz) es lo que botzcore no comparte todavía.
 - **Tareas programadas.** Son las de la agenda de botzcore (`src/fit/agenda.svelte.ts`): lo que se programa aquí queda allí, lo de allí se ve aquí, y
   se hacen con Fitelia cerrada si está encendida la máquina que guarda los datos. No se guarda copia. «Lunes a viernes» son allí cinco trabajos,
   uno por día, que aquí se juntan (`src/fit/plans.ts`). Lo que vigila, sigue una charla o le escribe a otro bot solo se ve en botzcore. Lo que

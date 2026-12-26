@@ -67,6 +67,10 @@ interface Engine {
 	/** Lo que se ve en la pantalla de un bot, en directo. No todas las versiones de botzcore lo dan. */
 	watchDesktop?(bot: string, preview: boolean, receive: (data: string | Blob | Uint8Array) => void | Promise<void>, closed: (why?: string) => void, which?: Which): Channel;
 	desktopCommand?(bot: string, action: 'status' | 'open' | 'browser', which?: Which): Promise<{ said: { assigned: boolean; running: boolean } } | { refused: string }>;
+	/** Lo programado de un bot, y lo que recuerda. No todas las versiones de botzcore lo dan. */
+	agenda?(bot: string, change: { kind: string }): Promise<{ said: unknown } | { refused: string }>;
+	onAgenda?(heard: (bot: string) => void): () => void;
+	mind?(bot: string, change: { kind: string }): Promise<{ said: unknown } | { refused: string }>;
 	/** Los plugins de la persona; con `now`, volviendo a leer cada uno de su enlace. No todas las versiones de botzcore lo dan. */
 	plugins?(now?: boolean): Promise<{ said: Plugin[] } | { refused: string }>;
 	addPlugin?(link: string): Promise<{ said: Plugin[] } | { refused: string }>;
@@ -301,14 +305,18 @@ class Heart {
 			for (let tries = 0; tries < 50 && !this.#listed.has(bot); tries++) await new Promise((done) => setTimeout(done, 100));
 			const there = name === sessionName ? this.talk(bot, session) : this.talkIn(bot, session);
 			if (there) return there.session;
-			this.#begun = undefined;
-			await this.#do({ ask: 'session.begin', bot, name });
-			const begun = this.#begun as Session | undefined;
-			if (begun?.bot !== bot) throw new Error(words('missing'));
-			return begun.id;
+			return this.begin(bot, name);
 		})().finally(() => this.#opening.delete(which));
 		this.#opening.set(which, opening);
 		return opening;
+	}
+	/** Empieza una nueva, aunque haya otra. */
+	async begin(bot: string, name = sessionName): Promise<string> {
+		this.#begun = undefined;
+		await this.#do({ ask: 'session.begin', bot, name });
+		const begun = this.#begun as Session | undefined;
+		if (begun?.bot !== bot) throw new Error(words('missing'));
+		return begun.id;
 	}
 	say(bot: string, session: string, text: string, files: Attached[] = []) {
 		const talk = this.#talks.get(key(bot, session));
@@ -318,6 +326,43 @@ class Heart {
 	stop = (bot: string, session: string) => this.#do({ ask: 'chat.stop', bot, session });
 	/** La quita: botzcore la guarda treinta días en su papelera. */
 	end = (bot: string, session: string) => this.#do({ ask: 'session.remove', bot, session });
+
+	// La agenda de botzcore y lo que recuerda cada bot. Quien las lleva es fit/agenda.svelte.ts.
+	/** Si esta versión de botzcore las tiene. */
+	get hasAgenda(): boolean {
+		return typeof this.#engine?.agenda === 'function';
+	}
+	async #answer<T>(what: 'agenda' | 'mind', bot: string, change: { kind: string }): Promise<{ said: T } | { refused: string }> {
+		await places.sure;
+		const engine = this.#engine;
+		if (engine?.link !== 'open') return { refused: 'away' };
+		return ((await engine[what]?.(bot, change)) ?? { refused: 'missing' }) as { said: T } | { refused: string };
+	}
+	agenda = <T>(bot: string, change: { kind: string; [more: string]: unknown }) => this.#answer<T>('agenda', bot, change);
+	mind = <T>(bot: string, change: { kind: string; [more: string]: unknown }) => this.#answer<T>('mind', bot, change);
+	/** Avisa cuando cambia la agenda de un bot, sea cual sea el motor. */
+	onAgenda(heard: (bot: string) => void): () => void {
+		return $effect.root(() => {
+			$effect(() => this.#engine?.onAgenda?.(heard));
+		});
+	}
+	/** Quién está aquí, en unas letras: en los datos no va su correo. */
+	get me(): string {
+		let sum = 0x811c9dc5;
+		for (const one of this.account?.email.toLowerCase() ?? '') sum = Math.imul(sum ^ one.codePointAt(0)!, 0x01000193) >>> 0;
+		return sum.toString(36);
+	}
+	/** Lo que dice un mensaje de otra conversación de botzcore: la mira entera, y no se queda con ella. */
+	async lookup(bot: string, session: string, id: string): Promise<string | undefined> {
+		const at = key(bot, session);
+		if (!this.#talks.has(at)) this.#keep({ id: session, bot, name: null });
+		await this.#do({ ask: 'chat.look', bot, session });
+		const find = () => this.#talks.get(at)?.spoken.find((one) => one.id === id)?.text;
+		for (let tries = 0; tries < 30 && !this.#talks.get(at)?.read; tries++) await new Promise((done) => setTimeout(done, 100));
+		const text = find();
+		if (this.#talks.get(at)?.name === null) this.#talks.delete(at);
+		return text;
+	}
 
 	/** Qué versión hay de un plugin. Con `now`, la de su enlace en este momento. */
 	async versionOf(id: string, now: boolean): Promise<string | undefined> {

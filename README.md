@@ -22,7 +22,12 @@ otro: se añade por su enlace, se enciende, y tiene su página en `/plugin/fitel
 - **La pantalla de un bot**, junto a su chat, para mirarla, tomar el control y devolverla. Un bot no tiene navegador hasta que la persona se lo
   activa: si lo necesita, lo pide en el chat (`wantsScreen` en `src/fit/pact.ts`) y ahí mismo se le da. Está en la máquina en que contesta
   (`machineOf` en `src/shell/heart.svelte.ts`).
-- **Tareas programadas** (`src/fit/jobs.ts`). Solo se hacen con Fitelia abierta; si estaba cerrada, al abrirla, hasta tres horas después.
+- **Tareas programadas.** Son las de la agenda de botzcore (`src/fit/agenda.svelte.ts`): lo que se programa aquí queda allí, lo de allí se ve aquí, y
+  se hacen con Fitelia cerrada si está encendida la máquina que guarda los datos. No se guarda copia. «Lunes a viernes» son allí cinco trabajos,
+  uno por día, que aquí se juntan (`src/fit/plans.ts`). Lo que vigila, sigue una charla o le escribe a otro bot solo se ve en botzcore. Lo que
+  contesta llega a su chat. Para hacerlas sin Fitelia, el bot tiene una memoria suya con lo imprescindible de su oficio, nunca el peso
+  (`src/fit/note.ts`); se renueva sola y se quita cuando no queda nada programado. Donde botzcore no puede llevarlas, las hace Fitelia mientras
+  está abierta (`src/fit/jobs.ts`), y lo dice; en cuanto puede, pasan allí una sola vez.
 - **Los datos.** Se guardan con `kit.kept`, en la máquina que tiene los de botzcore. El entreno a medias, en el navegador.
 - **Diarios.** Cada entorno de botzcore es un diario, con sus propios datos, bots y gente: para llevar aparte lo de otra persona. Se cambia y
   se crea desde su nombre, arriba, donde también se dice quién más lo ve (`src/ui/PlaceMenu.svelte`). Como en cuál se está es de todo el
@@ -45,7 +50,7 @@ saludable; ante un dolor fuerte, un embarazo o una mala relación con la comida 
 
 ## Qué no hace
 
-No se conecta a relojes ni a otras apps, no lee códigos de barras, no saca calorías de una foto por su cuenta (se le puede mandar a un bot) y no avisa con la página cerrada.
+No se conecta a relojes ni a otras apps, no lee códigos de barras, no saca calorías de una foto por su cuenta (se le puede mandar a un bot) y, con la página cerrada, solo avisa de lo programado, por botzcore.
 
 ## Trabajar en ella
 

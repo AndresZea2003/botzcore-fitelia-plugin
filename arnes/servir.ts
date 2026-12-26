@@ -9,6 +9,7 @@ import { join } from 'node:path';
 //   …?entornos=varios | uno | nada                    propios, compartidos y ajenos (por defecto); solo el de siempre; o un botzcore que no los lleva
 // Cada entorno guarda aparte lo suyo, como en botzcore, y en cuál se está es de todas las pestañas. «Taller» no tiene Fitelia puesta, la máquina de «Finca» no
 // contesta, en «Casa de Ana» hay acceso completo y en «Equipo de Leo» no. /arnes/di?no=in hace que falle el cambio, y ?no= lo deja como estaba.
+// `sessionStorage.agenda`: sin | elsewhere | denied | falla | silencio, para cuando botzcore no puede llevar lo programado (arnes/pagina/motor.ts).
 // En la consola, `sessionStorage.dicho` es lo que «dice» una nota de voz («nada»: no se oye), `roto` hace que los archivos no lleguen, y `hay` es la
 // versión que habría para actualizar («vieja»: un botzcore que no sabe mirarlo).
 const root = join(import.meta.dir, '..');

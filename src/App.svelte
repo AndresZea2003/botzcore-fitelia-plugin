@@ -4,6 +4,7 @@
 	import { rememberPress, scrollbars } from '@botzcore/ui/look';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
+	import { agenda } from './fit/agenda.svelte';
 	import { fit } from './fit/fit.svelte';
 	import Comidas from './pages/Comidas.svelte';
 	import Entrenar from './pages/Entrenar.svelte';
@@ -102,6 +103,8 @@
 	// De los bots del equipo se sigue lo que se habla, y lo que proponen se atiende según llega.
 	const team = $derived(fit.data.team.map((one) => one.id));
 	$effect(() => heart.follow(team));
+	// Y lo que tienen programado, que lo lleva botzcore.
+	onMount(() => agenda.begin());
 	$effect(() => {
 		if (fit.phase !== 'ready') return;
 		void [heart.bots.map((one) => one.name), [...team.map((id) => fit.talkOf(id)), ...fit.data.groups.flatMap((one) => one.bots.map((id) => fit.talkOf(id, one.id)))].map((talk) => [talk?.read, talk?.ended, talk?.spoken.length]), fit.troubles];

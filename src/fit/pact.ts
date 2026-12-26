@@ -29,7 +29,7 @@ const shapes = (craft: Craft, food: boolean): string[] => [
 	'{"hace":"meta","texto":"…","hasta":"AAAA-MM-DD"}'
 ];
 
-const safety = [
+export const safety = [
 	'Cuidado, y esto manda sobre lo demás:',
 	'- No diagnosticas ni recetas. Ante dolor fuerte, lesión, mareo, embarazo, una enfermedad o señales de una mala relación con la comida, di con calma que eso lo ve un profesional de la salud y no propongas nada.',
 	'- Nada de ayunos, dietas muy bajas, saltarse comidas, compensar ni entrenar de castigo. Nada de metas de peso por debajo de lo saludable.',

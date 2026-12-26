@@ -10,6 +10,7 @@
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import UserMinus from '@lucide/svelte/icons/user-minus';
 	import { crafts } from '../fit/crafts';
+	import { agenda } from '../fit/agenda.svelte';
 	import { fit } from '../fit/fit.svelte';
 	import type { Bot } from '../fit/types';
 	import { home } from '../shell/given.svelte';
@@ -85,7 +86,7 @@
 						<VoicePick bot={one} />
 						{#if one.here}<div class="actions"><Button icon={Phone} label="Llamar" look="bordered" onclick={() => (shut(), void call.start(one.id))} /><Button icon={ExternalLink} label="Verlo en botzcore" look="bordered" onclick={home} /></div>{/if}
 						<div class="actions leave">
-							<ConfirmButton icon={UserMinus} label="Sacar del equipo" asked="Seguirá en botzcore. ¿Sacarlo?" onconfirm={() => (out(one.id), fit.fire(one.id))} />
+							<ConfirmButton icon={UserMinus} label="Sacar del equipo" asked={agenda.jobs.some((it) => it.bot === one.id && !it.done && !it.away) ? 'Se quita lo que le programaste aquí. ¿Sacarlo?' : 'Seguirá en botzcore. ¿Sacarlo?'} onconfirm={() => (out(one.id), fit.fire(one.id))} />
 							{#if one.here}<ConfirmButton icon={Trash} tone="danger" label="Borrarlo de botzcore" asked="Se borra en todo botzcore. ¿Seguro?" onconfirm={() => erase(one.id)} />{/if}
 						</div>
 					</div>

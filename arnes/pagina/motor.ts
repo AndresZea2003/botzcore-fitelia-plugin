@@ -59,6 +59,21 @@ function answer(said: string, bot: Bot, files: Attached[], bots: Bot[]): string 
 /** Los que ya abrieron algo en su navegador: hasta entonces está en blanco. */
 const pages = new Set<string>();
 
+// La agenda y la memoria de cada bot, con las reglas de botzcore (engine/src/bots/agenda.rs): versiones que caducan, trabajos con y sin
+// navegador, y una papelera que se lleva lo programado. `sessionStorage.agenda`: sin (un botzcore anterior), elsewhere o denied (no la da),
+// falla (acepta mirar pero no cambiar) y silencio (lo hecho se calla). `ahora(id)`, en la consola, adelanta uno: le toca ya.
+const day = 86_400_000;
+const pending = (one: Trabajo) => ['active', 'paused', 'running'].includes(one.phase);
+type Trabajo = { id: string; bot: string; session: string; desktop: boolean; plan: any; phase: string; anchor: null; recipient?: string; due: number | null; checked: number | null; status: string; message: string | null; version: string; collected: boolean; digest: boolean; saved: boolean; texto?: string };
+const jobs = () => read<Trabajo[]>('agenda', []);
+/** La que viene después de una hora, y cuál fue la última. */
+function window_(plan: any, now: number): [number, number | null] {
+	const step = plan.rhythm === 'daily' ? day : plan.rhythm === 'weekly' ? 7 * day : plan.rhythm === 'interval' ? plan.minutes * 60_000 : 0;
+	if (!step) return [plan.at, null];
+	const last = plan.at + Math.floor(Math.max(0, now - plan.at) / step) * step;
+	return [last, last + step];
+}
+
 export class Engine {
 	readonly far: boolean;
 	get both() { return this.far; }
@@ -97,6 +112,85 @@ export class Engine {
 		return this.#plugged();
 	}
 	async turnPlugin() { return this.#added ? this.#plugged(true) : { refused: 'missing' }; }
+	#agendas = new Set<(bot: string) => void>();
+	onAgenda(heard: (bot: string) => void) { return this.#agendas.add(heard), () => void this.#agendas.delete(heard); }
+	#tellAgenda(bot: string) { for (const heard of this.#agendas) heard(bot); }
+	get agenda() { return sessionStorage.agenda === 'sin' ? undefined : (bot: string, change: any) => this.#agenda(bot, change); }
+	async #agenda(bot: string, change: any): Promise<{ said: unknown } | { refused: string }> {
+		(globalThis as any).pedido = [...((globalThis as any).pedido ?? []).slice(-200), { bot, ...change }];
+		await wait(60);
+		const why = sessionStorage.agenda;
+		if (why === 'elsewhere' || why === 'denied') return { refused: why };
+		if (why === 'falla' && change.kind !== 'list') return { refused: 'busy' };
+		const desktop = assigned().includes(bot);
+		let all = jobs();
+		const view = (results: string[] = []) => ({ said: { desktop, prefs: { mode: 'requested', zone: 'America/Bogota', silence: why === 'silencio', quiet: 1320, awake: 420 }, entries: jobs().filter((one) => one.bot === bot).map(({ bot: _, texto: __, ...one }) => one), results } });
+		if (change.kind === 'list') return view();
+		const one = change.version ? all.find((it) => it.bot === bot && it.version === change.version) : undefined;
+		if (change.version && !one) return { refused: 'stale' };
+		if (change.kind === 'results') return view(one!.texto ? [`Hoy\n${one!.texto}`] : []);
+		const now = Date.now();
+		if (change.kind === 'save' || change.kind === 'desktop') {
+			const plan = change.plan;
+			if (!read<Session[]>('sesiones', []).some((it) => it.id === change.session && it.bot === bot)) return { refused: 'missing' };
+			if (change.kind === 'desktop' && !desktop) return { refused: 'denied' };
+			if (change.kind === 'save' && desktop) return { refused: 'desktopassigned' };
+			if (!plan.task.trim() || plan.task.length > 2000 || plan.at < now - 60_000 || (plan.until && plan.until <= plan.at) || (plan.bypass && !plan.notify) || (plan.rhythm === 'interval' && plan.minutes < 15)) return { refused: 'unsaid' };
+			if (one && one.session !== change.session) return { refused: 'stale' };
+			if (one && one.desktop !== (change.kind === 'desktop')) return { refused: 'denied' };
+			if (!one && all.filter((it) => it.bot === bot && pending(it)).length >= 64) return { refused: 'unfit' };
+			const made: Trabajo = { id: one?.id ?? crypto.randomUUID(), bot, session: change.session, desktop: change.kind === 'desktop', plan, phase: 'active', anchor: null, due: plan.at, checked: one?.checked ?? null, status: 'Programado', message: one?.message ?? null, version: crypto.randomUUID(), collected: false, digest: false, saved: false };
+			all = [...all.filter((it) => it.id !== made.id), made];
+		} else if (!one) return { refused: 'stale' };
+		else if (change.kind === 'remove') all = all.filter((it) => it.id !== one.id);
+		else if (change.kind === 'pause') {
+			if (one.phase !== 'active' && one.phase !== 'running') return { refused: 'unsaid' };
+			Object.assign(one, { phase: 'paused', due: null, status: 'En pausa', version: crypto.randomUUID() });
+		} else if (change.kind === 'resume') Object.assign(one, { phase: 'active', due: Math.max(one.plan.at, now), status: 'Reanudado', version: crypto.randomUUID() });
+		else return { refused: 'unsaid' };
+		write('agenda', all);
+		this.#tellAgenda(bot);
+		return view();
+	}
+	/** Hace lo que toca, como el motor de verdad: sin la persona, y dejando la respuesta en esa conversación. */
+	async #work() {
+		for (const { id } of jobs().filter((one) => one.phase === 'active' && one.due && one.due <= Date.now())) {
+			const put = (more: Partial<Trabajo>) => {
+				write('agenda', jobs().map((one) => (one.id === id ? { ...one, ...more, version: crypto.randomUUID() } : one)));
+				this.#tellAgenda(one.bot);
+			};
+			const one = jobs().find((it) => it.id === id)!;
+			if (one.desktop !== assigned().includes(one.bot)) { put({ phase: 'failed', due: null, status: 'Este bot ahora tiene un escritorio' }); continue; }
+			const [last, next] = window_(one.plan, Date.now());
+			const after = { phase: next && (!one.plan.until || next < one.plan.until) ? 'active' : 'done', due: next && (!one.plan.until || next < one.plan.until) ? next : null, checked: Date.now() };
+			if (Date.now() - last > one.plan.grace * 60_000) { put({ ...after, phase: after.phase === 'done' ? 'expired' : 'active', status: 'Se pasó el margen' }); continue; }
+			put({ phase: 'running', due: Date.now() + 1_800_000, status: 'Preparando el resultado' });
+			await wait(1500);
+			const text = `Aquí va lo programado: ${one.plan.task}`;
+			if (sessionStorage.agenda === 'silencio') { put({ ...after, status: 'Guardado para el resumen', collected: true, saved: true, texto: text }); continue; }
+			const spoken: Said = { id: crypto.randomUUID(), by: 'bot', text, at: Date.now() };
+			write('sesiones', read<Session[]>('sesiones', []).map((it) => (it.id === one.session ? { ...it, spoken: [...it.spoken, spoken] } : it)));
+			put({ ...after, status: 'Entregado en el chat', message: spoken.id });
+			this.heard({ tell: 'said', bot: one.bot, session: one.session, spoken });
+		}
+	}
+	get mind() { return sessionStorage.agenda === 'sin' ? undefined : (bot: string, change: any) => this.#mind(bot, change); }
+	async #mind(bot: string, change: any): Promise<{ said: unknown } | { refused: string }> {
+		await wait(40);
+		type Nota = { bot: string; key: string; revision: string; kind: string; text: string };
+		let all = read<Nota[]>('memoria', []);
+		if (change.kind !== 'list') {
+			const one = all.find((it) => it.bot === bot && it.key === change.key);
+			if ((one?.revision ?? '') !== change.revision) return { refused: 'stale' };
+			if (change.kind === 'save' && (!change.text.trim() || change.text.length > 4000)) return { refused: 'unsaid' };
+			all = all.filter((it) => it !== one);
+			if (change.kind === 'save') all.push({ bot, key: one?.key ?? crypto.randomUUID(), revision: crypto.randomUUID(), kind: change.mode, text: change.text });
+			write('memoria', all);
+			(globalThis as any).memorias = ((globalThis as any).memorias ?? 0) + 1;
+		}
+		return { said: { notes: all.filter((it) => it.bot === bot), evidence: [], replica: false } };
+	}
+
 	async pointed() { return { refused: 'missing' }; }
 
 	// La pantalla de un bot: una página dibujada aquí, donde se ve por dónde anda la mano y lo que se teclea.
@@ -158,6 +252,12 @@ export class Engine {
 		this.far = where.at === 'otra';
 		[this.known, this.heard] = [known, heard ?? (() => undefined)];
 		void this.connect();
+		if (!this.#quiet && !this.far) {
+			let busy = false;
+			setInterval(() => void (!busy && this.known.link === 'open' && ((busy = true), this.#work().finally(() => (busy = false)))), 500);
+			// Se adelanta corriendo también desde cuándo: así la siguiente cae donde debe.
+			(globalThis as any).ahora = (id: string, hace = 0) => (write('agenda', jobs().map((one) => (one.id === id ? { ...one, due: Date.now() - hace, plan: { ...one.plan, at: Date.now() - hace } } : one))), undefined);
+		}
 		// Como botzcore: la lista de bots se renueva entera cada pocos segundos, aunque diga lo mismo.
 		setInterval(() => (this.known.bots = structuredClone(read<Bot[]>('bots', []).map((one) => ({ ...one, machine: this.known.bots.find((it) => it.id === one.id)?.machine ?? null })))), 2000);
 	}
@@ -198,6 +298,8 @@ export class Engine {
 			this.heard({ tell: 'begun', session: { id: made.id, bot: made.bot, name: made.name } });
 		} else if (ask.ask === 'session.remove') {
 			write('sesiones', sessions.filter((it) => it.id !== ask.session));
+			// La papelera se lleva lo programado en ella.
+			write('agenda', jobs().filter((it) => it.session !== ask.session));
 			this.heard({ tell: 'sessions', bot: ask.bot, sessions: sessions.filter((it) => it.bot === ask.bot && it.id !== ask.session).map(({ spoken: _, ...it }) => it) });
 		} else if (ask.ask === 'chat.look') this.heard({ tell: 'chat', bot: ask.bot, session: ask.session, spoken: one?.spoken ?? [], replying: null });
 		else if (ask.ask === 'chat.stop') this.#stops.add(ask.session);

@@ -27,7 +27,7 @@ class Fit {
 	/** Por qué lo último aún no está guardado. */
 	unsaved = $state<'away' | 'full'>();
 	/** Lo último que se hizo, para poder deshacerlo. */
-	last = $state.raw<{ said: string; before: Data }>();
+	last = $state.raw<{ said: string; before?: Data; /** Cómo se deshace lo que está en botzcore. */ back?: () => Promise<void> }>();
 	/** Qué día es: cambia solo a medianoche. */
 	today = $state(dayOf());
 
@@ -163,14 +163,15 @@ class Fit {
 		change();
 		this.last = { said, before };
 	}
-	undo() {
-		// Por dónde va cada conversación no se deshace.
-		if (this.last) {
-			const { before } = this.last;
-			const groups = before.groups.map((one) => ({ ...one, ...(({ sessions, seen, calls }) => ({ sessions, seen, calls }))(this.group(one.id) ?? one) }));
-			this.data = { ...before, groups, team: before.team.map((one) => ({ ...one, ...pickHeard(this.member(one.id)) })) };
-		}
+	async undo(): Promise<void> {
+		const { before, back } = this.last ?? {};
 		this.last = undefined;
+		if (before) {
+			// Por dónde va cada conversación, y lo que se dejó en botzcore, no se deshace.
+			const groups = before.groups.map((one) => ({ ...one, ...(({ sessions, seen, calls }) => ({ sessions, seen, calls }))(this.group(one.id) ?? one) }));
+			this.data = { ...before, planned: this.data.planned, groups, team: before.team.map((one) => ({ ...one, ...pickHeard(this.member(one.id)) })) };
+		}
+		await back?.();
 	}
 
 	// La persona.
@@ -195,7 +196,8 @@ class Fit {
 	/** Lo borra todo y vuelve a la bienvenida. Los bots siguen en botzcore. */
 	wipe() {
 		this.last = undefined;
-		this.data = { ...blank(), id: this.data.id };
+		// A quién se le programó algo se queda, para poder quitarlo de botzcore (agenda.svelte.ts).
+		this.data = { ...blank(), id: this.data.id, planned: this.data.planned };
 	}
 
 	// El día.
@@ -371,7 +373,7 @@ class Fit {
 		let mark: About = {};
 		let care: Line['care'];
 		let asked: Line | undefined;
-		return (talk?.spoken ?? []).flatMap((it): Line[] => {
+		return (talk?.spoken ?? []).flatMap((it, nth, all): Line[] => {
 			const base = { at: it.at, session: talk!.session, ...(it.files?.length && { files: it.files }) };
 			if (it.by === 'person') {
 				const heard = heardFrom(it.text);
@@ -381,6 +383,9 @@ class Fit {
 				asked = { ...base, id: mark.turn ?? it.id, by: 'yo', text, care, offers: [], ...(mark.spoken && { spoken: true }), ...(mark.voice && { voice: true }), ...(mark.job && { job: true }) };
 				return [asked];
 			}
+			// Si nadie le había dicho nada, habla por su cuenta: es algo programado en botzcore.
+			const alone = !nth || all[nth - 1].by === 'bot';
+			if (alone) mark = {};
 			// Lo que decía la nota de voz se sabe cuando la oye el bot: se escribe en ella, y se mira si es para un profesional.
 			const dictated = mark.voice && asked && !asked.text ? transcribed(it.text) : undefined;
 			if (dictated) care = Object.assign(asked!, { text: dictated, care: careFor(dictated) }).care;
@@ -388,7 +393,7 @@ class Fit {
 			const text = plainly(it.text);
 			if (passed(text) && !offers.length) return [];
 			const screen = !care && it === talk!.spoken.at(-1) && wantsScreen(it.text);
-			return text || screen || offers.length || it.pointed?.length || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || (screen ? 'Para esto necesito mi navegador.' : 'Te dejo esto.'), offers, ...(screen && { screen }), ...(it.pointed?.length && { pointed: it.pointed }), ...(mark.spoken && { spoken: true }) }] : [];
+			return text || screen || offers.length || it.pointed?.length || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || (screen ? 'Para esto necesito mi navegador.' : 'Te dejo esto.'), offers, ...(screen && { screen }), ...(it.pointed?.length && { pointed: it.pointed }), ...(mark.spoken && { spoken: true }), ...(alone && { job: true }) }] : [];
 		});
 	}
 	readonly rooms = $derived.by((): Room[] => {
@@ -434,6 +439,13 @@ class Fit {
 	/** Lo que pasa ahora mismo y conviene que un bot sepa: por dónde va el entreno (run.svelte.ts). */
 	around: () => string[] = () => [];
 
+	/** Su conversación con un bot, que se empieza si no la hay. */
+	async chatOf(id: string): Promise<string> {
+		const session = await heart.converse(id, undefined, this.member(id)?.session);
+		const own = this.member(id);
+		if (own && own.session !== session) own.session = session;
+		return session;
+	}
 	/** Le dice algo a un bot en un chat, con lo que necesita saber. Si se le pudo decir. */
 	async #tell(id: string, room: string, text: string, mark: About, files: Attached[], more: string[] = []): Promise<boolean> {
 		const bot = this.bot(id);
@@ -524,18 +536,22 @@ class Fit {
 			if (session && this.#waits(bot, id)) await heart.stop(bot, session).catch((error: Error) => (this.troubles[id] = error.message));
 		}
 	}
+	/** Lo programado en una conversación que se va a vaciar pasa antes a otra nueva, que es la que dice (agenda.svelte.ts). */
+	carry: (bot: string, session: string) => Promise<string | undefined> = async () => undefined;
 	/** Vacía una conversación: la siguiente empieza de nuevo, y botzcore guarda esta en su papelera. */
 	async leave(id: string) {
 		const group = this.group(id);
 		if (this.#rounds[id]) this.#rounds[id]++;
+		let next: string | undefined;
 		for (const bot of group?.bots ?? [id]) {
 			const session = this.talkOf(bot, id)?.session;
+			if (session && !group) next = await this.carry(bot, session);
 			if (session) await heart.end(bot, session);
 			delete this.#sent[`${id}/${bot}`];
 		}
 		if (group) Object.assign(group, { sessions: {}, seen: undefined, calls: undefined });
 		const one = this.member(id);
-		if (one) one.session = one.seen = one.calls = undefined;
+		if (one) [one.session, one.seen, one.calls] = [next, undefined, undefined];
 		this.troubles[id] = undefined;
 	}
 	/** Quita un grupo, con lo que se habló en él. */
@@ -568,13 +584,15 @@ class Fit {
 	#attend(one: Member, talk: Talk, since: number) {
 		let mark: About = {};
 		let care = false;
-		for (const said of talk.spoken) {
+		for (const [nth, said] of talk.spoken.entries()) {
 			if (said.by === 'person') {
 				const heard = heardFrom(said.text);
 				mark = heard.mark;
 				care = !!careFor(mark.words ?? heard.text);
 				continue;
 			}
+			// Lo programado en botzcore lo dice por su cuenta: no va de lo último que se habló.
+			if (!nth || talk.spoken[nth - 1].by === 'bot') mark = {};
 			// La nota de voz se oye al contestar: si es para un profesional, tampoco sale nada de esta respuesta.
 			if (mark.voice && !mark.words) care ||= !!careFor(transcribed(said.text) ?? '');
 			if (said.at <= since) continue;
@@ -585,10 +603,12 @@ class Fit {
 		}
 	}
 
-	// Lo que los bots hacen solos a su hora, mientras la app está abierta.
-	readonly jobs = $derived([...this.data.jobs].sort((a, b) => Number(!!a.done) - Number(!!b.done) || Number(!!a.paused) - Number(!!b.paused) || a.at - b.at));
+	// Lo que los bots hacen solos a su hora lo lleva la agenda de botzcore (agenda.svelte.ts). Esto es para donde no la hay: se hace aquí,
+	// mientras la app está abierta.
+	/** Si las de un bot las lleva Fitelia: sin saberlo aún, no se hace nada. */
+	alone: (bot: string) => boolean = () => false;
 	job = (id?: string) => (id ? this.data.jobs.find((one) => one.id === id) : undefined);
-	keepJob(what: Pick<Job, 'bot' | 'task' | 'at' | 'days'>, id?: string) {
+	keepJob(what: Pick<Job, 'bot' | 'task' | 'at' | 'days' | 'notify'>, id?: string) {
 		const had = this.job(id);
 		if (had) Object.assign(had, { ...what, days: what.days, done: undefined, paused: undefined, missed: undefined });
 		else this.data.jobs.push({ ...what, id: fresh() });
@@ -620,14 +640,14 @@ class Fit {
 	#clocking = false;
 	/** Mira qué toca. Antes de hacerlo se apunta para la próxima: si hay otra Fitelia abierta, no lo hacen las dos. */
 	async clock() {
-		if (this.still || this.#clocking || this.phase !== 'ready' || heart.link !== 'open' || !this.data.jobs.some((one) => dueNow(one) !== 'no')) return;
+		if (this.still || this.#clocking || this.phase !== 'ready' || heart.link !== 'open' || !this.data.jobs.some((one) => dueNow(one) !== 'no' && this.alone(one.bot))) return;
 		this.#clocking = true;
 		try {
 			if (!(await this.sync())) return;
 			for (const id of this.data.jobs.map((one) => one.id)) {
 				const one = this.job(id);
 				const what = one ? dueNow(one) : 'no';
-				if (!one || what === 'no') continue;
+				if (!one || what === 'no' || !this.alone(one.bot)) continue;
 				if (what === 'saltada') {
 					one.missed = one.at;
 					this.#onward(one);

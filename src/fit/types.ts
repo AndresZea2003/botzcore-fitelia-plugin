@@ -65,8 +65,43 @@ export type Group = { id: string; name: string; bots: string[]; since: number; s
 export type Room = { id: string; name?: string; bots: string[]; said: Line[]; unread: number };
 /** Lo que se dijo en un chat. `by` es «yo» o el id de un bot. */
 export type Line = { id: string; at: number; by: string; text: string; care?: Care; offers: Proposal[]; session?: string; files?: Attached[]; pointed?: Pointed[]; /** Dicho en una llamada. */ spoken?: boolean; /** Dicho en una nota de voz: `text` es lo que dice, cuando un bot la oye. */ voice?: boolean; /** Lo pidió una tarea programada. */ job?: boolean; /** Lo último que dijo ese bot fue pedir que se le active su navegador. */ screen?: boolean; /** Una llamada: los segundos que duró. */ call?: number };
-/** Algo que un bot hace solo a su hora. Sin `days`, una vez. */
-export type Job = { id: string; bot: string; task: string; /** Cuándo le toca. */ at: number; days?: number[]; paused?: boolean; done?: boolean; /** La última que se hizo, y la que se saltó. */ last?: number; missed?: number };
+/**
+ * Algo que un bot hace solo a su hora. Sin `days` ni `minutes`, una vez. Con `entries` está en la agenda de botzcore, y es de ahí de donde se
+ * lee cada vez (plans.ts); sin él, la lleva Fitelia y se guarda aquí.
+ */
+export type Job = {
+	id: string;
+	bot: string;
+	task: string;
+	/** Cuándo le toca. */
+	at: number;
+	days?: number[];
+	/** Cada cuántos minutos. */
+	minutes?: number;
+	until?: number;
+	/** Que botzcore avise cuando esté, también con Fitelia cerrada. */
+	notify?: boolean;
+	paused?: boolean;
+	done?: boolean;
+	/** La última que se hizo, y la que se saltó. */
+	last?: number;
+	missed?: number;
+	/** Se está pasando a botzcore: qué pestaña y desde cuándo, para que no lo hagan dos. */
+	moving?: string;
+	/** Sus trabajos en botzcore, y desde cuándo: de ahí sale la hora. */
+	entries?: string[];
+	start?: number;
+	doing?: boolean;
+	/** Qué fue mal la última vez. */
+	trouble?: string;
+	/** Hecha, pero callada hasta que acabe el silencio de avisos. */
+	held?: boolean;
+	desktop?: boolean;
+	/** Ya no puede hacerla como está: se le dio o se le quitó el navegador después. */
+	unfit?: boolean;
+	/** Se programó en otra conversación de botzcore, y ahí contesta. */
+	away?: boolean;
+};
 
 export type Proposal = { id: string; bot: string; at: number; said: string; /** Lo que decidió la persona. */ state?: 'si' | 'no' } & (
 	| { does: 'rutina'; routine: Routine; /** La que cambia; si no, es nueva. */ over?: string }
@@ -90,7 +125,10 @@ export type Data = {
 	team: Member[];
 	proposals: Proposal[];
 	groups: Group[];
+	/** Las que lleva Fitelia. Las de botzcore no se guardan aquí: cada persona tiene las suyas, y se leen de allí. */
 	jobs: Job[];
+	/** A qué bots se les programó algo o se les dejó una memoria, quién y en qué conversación: para quitarlo cuando ya no haga falta. */
+	planned?: Record<string, Record<string, string>>;
 };
 
 export const blank = (): Data => ({ v: 1, id: crypto.randomUUID(), shows: { food: false, weight: false }, routines: [], sessions: [], meals: [], habits: [], marks: [], weights: [], goals: [], team: [], proposals: [], groups: [], jobs: [] });

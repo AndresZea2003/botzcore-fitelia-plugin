@@ -23,7 +23,7 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="floating undo" transition:fly={{ y: 12, ...eased(220) }} onpointerenter={() => (held = true)} onpointerleave={() => (held = false)} onfocusin={() => (held = true)} onfocusout={() => (held = false)}>
 			<span>{fit.last.said}</span>
-			<Button look="bordered" size="small" label="Deshacer" onclick={() => ((held = false), fit.undo())} />
+			<Button look="bordered" size="small" label="Deshacer" onclick={() => ((held = false), void fit.undo().catch((wrong: Error) => shell.tell(wrong.message)))} />
 		</div>
 	{/if}
 </div>

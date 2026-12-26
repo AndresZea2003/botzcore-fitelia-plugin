@@ -1,3 +1,4 @@
+import { agenda } from '../fit/agenda.svelte.ts';
 import { fit } from '../fit/fit.svelte.ts';
 import { call } from '../ui/call.svelte.ts';
 import { given } from './given.svelte.ts';
@@ -24,6 +25,7 @@ class Move {
 	/** Por qué ahora no se puede cambiar, si no se puede. */
 	wait(): string | undefined {
 		if (call.room) return 'Estás en una llamada. Cuélgala y vuelve a intentarlo.';
+		if (agenda.busy) return 'Se está guardando una tarea programada. Inténtalo en un momento.';
 		// En un grupo los turnos los lleva esta página: irse a medias dejaría a alguno sin contestar.
 		const doing = fit.phase === 'ready' ? fit.rooms.map((one) => fit.doingIn(one.id)).find(Boolean) : undefined;
 		return doing && `${fit.nameOf(doing.bot)} está contestando. Espera a que termine y vuelve a intentarlo.`;

@@ -1,0 +1,65 @@
+/* Lo escribe scripts/hereda.ts al compilar, a partir de @botzcore/ui: no se cambia a mano. */
+@theme {
+	--color-page: light-dark(#e9e9eb, #2b2b2f);
+	--color-ink: light-dark(#1f1f23, #e7e7ea);
+	--color-muted: light-dark(#6b6b74, #8e8e98);
+	--color-card: light-dark(#ffffff, #26262a);
+	--color-line: light-dark(rgb(31 31 35 / 0.1), rgb(231 231 234 / 0.09));
+	--color-line-strong: light-dark(rgb(31 31 35 / 0.2), rgb(231 231 234 / 0.2));
+	--color-problem: light-dark(#b4372d, #ee8d84);
+	--color-good: light-dark(#2c9164, #3fb37f);
+	--color-warning: light-dark(#a8730f, #e0a43a);
+	--color-acting: light-dark(#7650e0, #a687ff);
+	--color-link: light-dark(#2459c7, #8fb4ff);
+	--ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-spring: linear( 0, 0.007 1%, 0.025 1.9%, 0.06 3%, 0.115 4.2%, 0.191 5.7%, 0.287 7.3%, 0.399 9%, 0.521 10.9%, 0.646 12.9%, 0.766 15%, 0.876 17.2%, 0.969 19.6%, 1.041 22.1%, 1.091 24.6%, 1.118 27.3%, 1.126 30.1%, 1.119 33%, 1.1 36%, 1.076 39%, 1.05 42.2%, 1.026 45.5%, 1.007 48.8%, 0.994 52.3%, 0.987 55.8%, 0.984 59.4%, 0.985 63.1%, 0.988 66.9%, 0.992 70.8%, 0.996 74.7%, 0.999 78.7%, 1.001 82.8%, 1.002 87%, 1.002 91.3%, 1 );
+}
+:host {
+	--measure: calc(42rem + (100% - 42rem) * var(--spread, 0));
+	--sheen: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.06));
+	--vignette: light-dark(rgb(31 31 35 / 0.1), rgb(0 0 0 / 0.4));
+	--view: 100dvh;
+	--dock: 15rem;
+	--side: 20rem;
+	--scrim: light-dark(rgb(31 31 35 / 0.3), rgb(0 0 0 / 0.5));
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+	--space-6: 1.5rem;
+	--gap-icon: 0.375rem;
+	--tool-size: 1.75rem;
+	--control-small: 2rem;
+	--control-height: 2.25rem;
+	--control-inset: 0.625rem;
+	--type-caption: 0.75rem;
+	--type-small: 0.8125rem;
+	--type-body: 0.875rem;
+	--type-heading: 0.9375rem;
+	--type-title: 1.0625rem;
+	--type-page: 1.5rem;
+	--text-secondary: color-mix(in oklab, var(--color-muted) 80%, var(--color-ink));
+	--fill-soft: color-mix(in oklab, var(--color-ink) 4%, transparent);
+	--fill-field: color-mix(in oklab, var(--color-ink) 5%, transparent);
+	--fill-active: color-mix(in oklab, var(--color-ink) 8%, transparent);
+	--inset-line: inset 0 0 0 1px var(--color-line);
+	--inset-line-strong: inset 0 0 0 1px var(--color-line-strong);
+	--focus-ring: 2px solid var(--color-ink);
+	--focus-offset: 2px;
+	--duration-ui: 180ms;
+	--duration-enter: 320ms;
+	--round-md: calc(var(--radius) * 0.6);
+	--round-sm: calc(var(--radius) * 0.45);
+	--round-xs: calc(var(--radius) * 0.3);
+	--surface: color-mix(in oklab, var(--color-card) 88%, transparent);
+}
+:is(main, dialog, .mini, .offer, #lateral) {
+	--text-secondary: color-mix(in oklab, var(--color-muted) 80%, var(--color-ink));
+	--fill-soft: color-mix(in oklab, var(--color-ink) 4%, transparent);
+	--fill-field: color-mix(in oklab, var(--color-ink) 5%, transparent);
+	--fill-active: color-mix(in oklab, var(--color-ink) 8%, transparent);
+	--inset-line: inset 0 0 0 1px var(--color-line);
+	--inset-line-strong: inset 0 0 0 1px var(--color-line-strong);
+	--focus-ring: 2px solid var(--color-ink);
+}

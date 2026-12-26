@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal } from '@botzcore/ui';
+	import { Button, Modal, TextInput, ToolButton } from '@botzcore/ui';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -64,7 +64,7 @@
 <div class="scroll"><div class="page below narrow with-foot">
 	{#if !shell.phone.current}<a class="settings-button" href={at('/entreno')} onclick={shell.back}><ChevronLeft size={16} />Entreno</a>{/if}
 	<div class="stack">
-		<input class="page-title name" bind:value={draft.name} maxlength="40" aria-label="Nombre de la rutina" autocomplete="off" />
+		<input class="page-title name" bind:value={draft.name} maxlength={40} aria-label="Nombre de la rutina" autocomplete="off" />
 		<div class="week" role="group" aria-label="Días">
 			{#each weekLetters as letter, day (day)}<button type="button" class="pick" aria-label="{weekNames[day]}{spent.has(day) && !draft.days.includes(day) ? ', ahora es de otra rutina' : ''}" aria-pressed={draft.days.includes(day)} onclick={() => toggle(day)}>{letter}</button>{/each}
 		</div>
@@ -99,8 +99,8 @@
 		</div>
 	{/if}
 	{#snippet ends()}
-		<button type="button" class="tool" aria-label="Subir" title="Subir" disabled={draft.steps[0]?.id === open} onclick={() => shiftStep(-1)}><ArrowUp size={18} /></button>
-		<button type="button" class="tool" aria-label="Bajar" title="Bajar" disabled={draft.steps.at(-1)?.id === open} onclick={() => shiftStep(1)}><ArrowDown size={18} /></button>
+		<ToolButton label="Subir" disabled={draft.steps[0]?.id === open} onclick={() => shiftStep(-1)}><ArrowUp size={18} /></ToolButton>
+		<ToolButton label="Bajar" disabled={draft.steps.at(-1)?.id === open} onclick={() => shiftStep(1)}><ArrowDown size={18} /></ToolButton>
 		<Button tone="danger" label="Quitar" onclick={() => { const gone = open; open = undefined; draft.steps = draft.steps.filter((one) => one.id !== gone); }} />
 		<Button look="primary" label="Listo" onclick={() => (open = undefined)} />
 	{/snippet}
@@ -108,7 +108,7 @@
 
 <Modal open={adding} title="Añadir ejercicio" width="28rem" onclose={() => (adding = false)}>
 	<div class="form">
-		<input class="settings-input" bind:value={sought} placeholder="Buscar" aria-label="Buscar un ejercicio" autocomplete="off" />
+		<TextInput label="Buscar un ejercicio" inline bind:value={sought} placeholder="Buscar" autocomplete="off" />
 		{#each groups as group (group.value)}
 			{@const those = found.filter((one) => one.group === group.value)}
 			{#if those.length}<section><h3 class="quiet">{group.label}</h3><ul class="grid">{#each those as one (one.id)}<li><button type="button" class="press" onclick={() => add(one.id)}><span class="figure"><Figure move={one.id} still /></span><span>{one.name}</span></button></li>{/each}</ul></section>{/if}

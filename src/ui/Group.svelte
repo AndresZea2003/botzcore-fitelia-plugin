@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '../shell/route.svelte';
-	import { Button, Checkbox, Modal, TextField } from '@botzcore/ui';
+	import { Button, Checkbox, Modal, TextInput } from '@botzcore/ui';
 	import { untrack } from 'svelte';
 	import { fit } from '../fit/fit.svelte';
 	import { shell } from './shell.svelte';
@@ -34,7 +34,7 @@
 
 <Modal {open} title={room ? 'Editar grupo' : 'Nuevo grupo'} said={room ? undefined : 'Para que varios bots resuelvan algo juntos, contigo delante.'} width="24rem" onclose={shut} initialFocusEl={() => field ?? null}>
 	<form id="grupo" onsubmit={done}>
-		<TextField label="De qué va"><input class="settings-input" bind:this={field} bind:value={name} maxlength="48" autocomplete="off" placeholder="Por ejemplo, Mi semana" /></TextField>
+		<TextInput label="De qué va" bind:element={field} bind:value={name} maxlength={48} autocomplete="off" placeholder="Por ejemplo, Mi semana" />
 		<fieldset>
 			<legend>Quiénes están</legend>
 			{#if fit.bots.length < 2}<p class="quiet">Hacen falta al menos dos bots en el equipo.</p>{/if}

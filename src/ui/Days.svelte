@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ToolButton } from '@botzcore/ui';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { dateLong, monday, shift, weekLetters } from '../fit/days';
@@ -21,7 +22,7 @@
 {/snippet}
 
 <nav class={{ wander }} aria-label="Semana">
-	{#if wander}<button type="button" class="tool" aria-label="Semana anterior" onclick={() => onpick?.(shift(day, -7))}><ChevronLeft size={20} strokeWidth={2} /></button>{/if}
+	{#if wander}<ToolButton label="Semana anterior" onclick={() => onpick?.(shift(day, -7))}><ChevronLeft size={20} strokeWidth={2} /></ToolButton>{/if}
 	<ol>
 		{#each week as one (one.day)}
 			{@const words = `${dateLong(one.day)}${about(one.day).words ? `: ${about(one.day).words}` : ''}`}
@@ -31,7 +32,7 @@
 			</li>
 		{/each}
 	</ol>
-	{#if wander}<button type="button" class="tool" aria-label="Semana siguiente" disabled={shift(from, 7) > fit.today} onclick={() => onpick?.(shift(day, 7) > fit.today ? fit.today : shift(day, 7))}><ChevronRight size={20} strokeWidth={2} /></button>{/if}
+	{#if wander}<ToolButton label="Semana siguiente" disabled={shift(from, 7) > fit.today} onclick={() => onpick?.(shift(day, 7) > fit.today ? fit.today : shift(day, 7))}><ChevronRight size={20} strokeWidth={2} /></ToolButton>{/if}
 </nav>
 
 <style>
@@ -43,12 +44,12 @@
 		grid-template-columns: 2.25rem minmax(0, 1fr) 2.25rem;
 		align-items: center;
 
-		& .tool {
+		& :global(.tool) {
 			width: 2.25rem;
 			height: 2.75rem;
 			margin-top: 1.25rem;
 		}
-		& .tool:disabled {
+		& :global(.tool:disabled) {
 			opacity: 0.25;
 		}
 	}

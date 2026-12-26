@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, TextField } from '@botzcore/ui';
+	import { Button, Modal, TextField, TextInput } from '@botzcore/ui';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
 	import Trash from '@lucide/svelte/icons/trash-2';
@@ -86,7 +86,7 @@
 		<div class="picks kinds" role="radiogroup" aria-label="Cuál">
 			{#each mealKinds as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={kind === one.value} onclick={() => (kind = one.value)}>{one.label}</button>{/each}
 		</div>
-		<input class="settings-input" bind:this={field} bind:value={text} oninput={wrote} maxlength="200" autocomplete="off" enterkeyhint="done" aria-label="Lo que comiste" placeholder="2 arepas con huevo y café con leche" />
+		<TextInput label="Lo que comiste" inline bind:element={field} bind:value={text} oninput={wrote} maxlength={200} autocomplete="off" enterkeyhint="done" placeholder="2 arepas con huevo y café con leche" />
 
 		{#if often.length}
 			<ul class="rows often" aria-label="Lo de siempre">
@@ -108,7 +108,7 @@
 				{#if seeking}
 					<div class="seek">
 						<!-- svelte-ignore a11y_autofocus -->
-						<input class="settings-input" bind:value={sought} autofocus autocomplete="off" aria-label="Buscar un alimento" placeholder="Arroz, manzana, queso…" onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (found[0]) add(found[0].id); } }} />
+						<TextInput label="Buscar un alimento" inline bind:value={sought} autofocus autocomplete="off" placeholder="Arroz, manzana, queso…" onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (found[0]) add(found[0].id); } }} />
 						{#each found as food (food.id)}<button type="button" class="row" onclick={() => add(food.id)}><Dish food={food.id} size={40} /><span class="fill cut">{food.name}</span><span class="quiet figures">{food.unit}, {said(food.kcal)} kcal</span></button>{/each}
 						{#if sought.trim() && !found.length}<p class="quiet">No está en la lista. Escribe abajo el total si lo sabes.</p>{/if}
 					</div>

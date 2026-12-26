@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, TextField } from '@botzcore/ui';
+	import { Button, DateTimeField, Modal, TextInput } from '@botzcore/ui';
 	import { unsafe } from '../fit/care';
 	import { shift } from '../fit/days';
 	import { fit } from '../fit/fit.svelte';
@@ -25,9 +25,9 @@
 
 <Modal open={shell.goal} title="Nueva meta" width="24rem" onclose={() => (shell.goal = false)}>
 	<form id="meta" class="form" onsubmit={save}>
-		<TextField label="Qué quieres lograr" problem={wrong}><input class="settings-input" bind:value={text} maxlength="120" autocomplete="off" /></TextField>
+		<TextInput label="Qué quieres lograr" problem={wrong} bind:value={text} maxlength={120} autocomplete="off" />
 		{#if !text}<div class="actions">{#each ideas as one (one)}<button type="button" class="chip" onclick={() => (text = one)}>{one}</button>{/each}</div>{/if}
-		<TextField label="Para cuándo (si quieres)"><input class="settings-input" type="date" bind:value={until} min={shift(fit.today, 1)} /></TextField>
+		<DateTimeField label="Para cuándo (si quieres)" type="date" bind:value={until} min={shift(fit.today, 1)} />
 	</form>
 	{#snippet ends()}<Button type="submit" form="meta" look="primary" label="Guardar" disabled={!ready} />{/snippet}
 </Modal>

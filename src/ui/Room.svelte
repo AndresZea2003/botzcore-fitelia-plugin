@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Drafting, Input, Markdown, Notice, Presence } from '@botzcore/ui';
+	import { Button, Drafting, Input, Markdown, Notice, Presence, ToolButton } from '@botzcore/ui';
 	import AppWindow from '@lucide/svelte/icons/app-window';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -25,6 +25,7 @@
 	import Face from './Face.svelte';
 	import Faces from './Faces.svelte';
 	import Files from './Files.svelte';
+	import Choices from './Choices.svelte';
 	import HoldNote from './HoldNote.svelte';
 	import { lending } from './lending';
 	import { lens } from './lens';
@@ -46,6 +47,9 @@
 	const calling = $derived(call.room === room.id);
 	const lines = $derived(room.said);
 	const now = $derived(fit.doingIn(room.id));
+	/** Si uno preguntó algo y espera: lo que se escriba es la respuesta. */
+	const asked = $derived(fit.askedIn(room.id));
+	const answerable = $derived(asked ? asked.id : now ? undefined : room.said.at(-1)?.id);
 	/** Quién fue el último que hizo algo: al acabar, lo que lo cuenta aún se está quitando. */
 	let was: typeof now;
 	const doing = $derived((was = now ?? was));
@@ -120,7 +124,8 @@
 	});
 
 	function send() {
-		if (now) return;
+		if (now && !asked) return;
+		if (asked && drafting.files.length) return shell.tell('Contéstale primero con palabras: los archivos, en el siguiente mensaje');
 		const taken = drafting.take();
 		if (!taken) return;
 		const { text, files } = taken;
@@ -143,7 +148,7 @@
 		if (why) shell.tell(why);
 	}
 	/** Con Intro o con el botón, que envía el formulario: mandar lo escrito o, si está en ello, pararlo. */
-	const enter = () => (now ? void fit.hush(room.id) : send());
+	const enter = () => (now && !asked ? void fit.hush(room.id) : send());
 
 	const options = $derived<Option[][]>([
 		[room.name ? { value: 'editar', label: 'Editar grupo', icon: Pencil } : { value: 'ajustes', label: `Ajustes de ${title}`, icon: Settings }, ...(bot ? [{ value: 'programar', label: 'Programar una tarea', icon: CalendarClock }] : [])],
@@ -178,7 +183,7 @@
 		<a {@attach phone ? lens : undefined} class={['back', phone ? 'round' : 'tool']} href={at(watching ? `/equipo?con=${room.id}` : '/equipo')} aria-label="Volver al equipo" onclick={shell.back}><ChevronLeft size={phone ? 24 : 18} strokeWidth={1.75} /></a>
 		<button type="button" {@attach phone ? lens : undefined} class={['person', { glass: phone }]} title={room.name ? 'Editar grupo' : `Ajustes de ${title}`} onclick={() => onact(room.name ? 'editar' : 'ajustes')}>
 			<Faces {room} size={phone ? 36 : 40} />
-			<span><strong class="cut">{title}</strong><span class="quiet cut">{now ? `${room.name ? `${fit.nameOf(now.bot)}: ` : ''}${now.words}…` : room.name ? room.bots.map(fit.nameOf).join(', ') : bot?.does}</span></span>
+			<span><strong class="cut">{title}</strong><span class="quiet cut">{now ? `${room.name ? `${fit.nameOf(now.bot)}: ` : ''}${now.words}${asked ? '' : '…'}` : room.name ? room.bots.map(fit.nameOf).join(', ') : bot?.does}</span></span>
 		</button>
 		<div class={['tools', { glass: phone }]} {@attach phone ? lens : undefined}>
 			{#if able}
@@ -210,6 +215,7 @@
 											{#if one.job}<p class="auto"><CalendarClock size={14} strokeWidth={2} />Tarea programada</p>{/if}
 											{#if one.files}<Files {one} bot={one.by === 'yo' ? room.bots[0] : one.by} />{/if}
 											<div class={['words', { rich: one.by !== 'yo', dictated: one.voice }]}>{#if one.by === 'yo'}{bare ? '' : called(one.text)}{:else}<Markdown text={called(one.text)} />{/if}<span class="meta figures">{#if one.spoken}<span role="img" aria-label="Dicho en una llamada" title="Dicho en una llamada"><AudioLines size={13} strokeWidth={2} /></span>{/if}<time datetime={new Date(one.at).toISOString()}>{hour(one.at)}</time></span></div>
+											{#if one.choices}<Choices choices={one.choices} open={one.id === answerable} onpick={(text) => void say(text)} />{/if}
 											{#if one.pointed}<p class="quiet">Te dejó {one.pointed.length === 1 ? `«${one.pointed[0].name}»` : `${one.pointed.length} archivos`} en botzcore.</p>{/if}
 											{#each one.offers as offer (offer.id)}<div class="offered"><Proposal {offer} bare /></div>{/each}
 											{#if one.screen && (!now || lent === one.id)}
@@ -218,7 +224,7 @@
 													<Button look="primary" icon={AppWindow} label={lent === one.id ? 'Activando…' : 'Activar y continuar'} disabled={!!lent || !fit.bot(one.by)?.here} onclick={() => void lend(one.id)} />
 												</div>
 											{/if}
-											<div class="acts"><button type="button" class="tool" aria-haspopup="menu" aria-label="Opciones del mensaje" title="Opciones del mensaje" onclick={menuHere}><EllipsisVertical size={15} strokeWidth={2} /></button></div>
+											<div class="acts"><ToolButton label="Opciones del mensaje" icon={EllipsisVertical} aria-haspopup="menu" onclick={menuHere} /></div>
 										</div>
 									</div>
 									{#if one.care}<div class="care" role="note"><HeartPulse size={22} strokeWidth={1.75} /><div><strong>{one.care.title}</strong><p>{one.care.text}</p></div></div>{/if}
@@ -230,7 +236,7 @@
 					<p class="day none">{room.name ? 'Contestan todos, o solo a quien nombres con @.' : `Dile hola a ${title}. Ya sabe cómo va tu plan.`}</p>
 				{/each}
 				{#if writing}<div class="run"><div class="line"><div class="bubble tail">{#if room.name && now}<p class="bot"><Face bot={doing!.bot} size={18} />{fit.nameOf(doing!.bot)}</p>{/if}<div class="words rich"><Markdown text={called(writing)} growing /></div></div></div></div>
-				{:else if now}<p class="day busy" role="status"><Face bot={doing!.bot} size={22} live />{room.name ? `${fit.nameOf(doing!.bot)}: ` : ''}{doing!.words}…</p>{/if}
+				{:else if now && (!asked || room.name)}<p class="day busy" role="status"><Face bot={doing!.bot} size={22} live />{room.name ? `${fit.nameOf(doing!.bot)}: ` : ''}{doing!.words}{asked ? '' : '…'}</p>{/if}
 				{#if trouble && !now}<Notice tone="warn">{trouble}{#snippet actions()}{#if owing}<Button look="primary" size="small" label="Volver a intentar" onclick={() => void fit.again(room.id)} />{/if}<Button look="bordered" size="small" label="Abrir botzcore" onclick={home} />{/snippet}</Notice>
 				{:else if far}<Notice tone="warn">botzcore no contesta ahora, así que {title} no puede responder. Lo demás de {given.name} sigue funcionando.</Notice>
 				{:else if !now && able && !lines.at(-1)?.screen}<div class="quick">{#if about}<span class="chip about">{about.name}</span>{/if}{#each asks as one (one)}<button type="button" class="chip" onclick={() => void say(one)}>{one}</button>{/each}</div>{/if}
@@ -244,7 +250,7 @@
 			<footer>
 				<Buddies {room} {presence} />
 				<div class="chat-entry">
-					<Input bind:this={input} {presence} bind:text={drafting.text} bind:field bind:caret files={drafting.files} onattach={drafting.attach} ondetach={drafting.detach} onretry={drafting.retry} onkey={(event) => menu?.key(event) ?? false} busy={!!now} longest={8000} faces={(id) => fit.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : far ? 'botzcore no contesta ahora.' : undefined} placeholder={room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
+					<Input bind:this={input} {presence} bind:text={drafting.text} bind:field bind:caret files={drafting.files} onattach={drafting.attach} ondetach={drafting.detach} onretry={drafting.retry} onkey={(event) => menu?.key(event) ?? false} busy={!!now && !asked} longest={8000} faces={(id) => fit.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : far ? 'botzcore no contesta ahora.' : undefined} placeholder={asked ? `Contéstale a ${fit.nameOf(asked.bot)}…` : room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
 					<HoldNote empty={!drafting.text.trim() && !drafting.files.length && !now && able && !!place} onnote={note} />
 				</div>
 			</footer>

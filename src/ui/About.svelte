@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Switch } from '@botzcore/ui';
+	import { Switch, TextInput } from '@botzcore/ui';
 	import { said } from '../fit/days';
 	import { ageOf, dayEnergy, lowestKcal } from '../fit/sums';
 	import type { Me, Shows } from '../fit/types';
@@ -28,9 +28,9 @@
 	{#if !me.gentle}<div><div class="line"><Switch bind:checked={shows.food}>Llevar mis calorías</Switch></div><div class="line"><Switch bind:checked={shows.weight}>Llevar mi peso</Switch></div></div>{/if}
 	{#if !me.gentle && (shows.food || shows.weight)}
 		<div class="three">
-			<label>Naciste en<input class="settings-input figures" inputmode="numeric" maxlength="4" placeholder="1995" value={me.born ?? ''} onchange={(event) => (me.born = number(event, [year - 100, year - 12]))} /></label>
-			<label>Estatura (cm)<input class="settings-input figures" inputmode="numeric" maxlength="3" placeholder="165" value={me.tall ?? ''} onchange={(event) => (me.tall = number(event, [120, 230]))} /></label>
-			<label>Peso (kg)<input class="settings-input figures" inputmode="decimal" maxlength="5" placeholder="65" value={String(kg ?? '').replace('.', ',')} onchange={(event) => (kg = number(event, [30, 300]))} /></label>
+			<TextInput label="Naciste en" class="figures" inputmode="numeric" maxlength={4} placeholder="1995" value={String(me.born ?? '')} onchange={(event) => (me.born = number(event, [year - 100, year - 12]))} />
+			<TextInput label="Estatura (cm)" class="figures" inputmode="numeric" maxlength={3} placeholder="165" value={String(me.tall ?? '')} onchange={(event) => (me.tall = number(event, [120, 230]))} />
+			<TextInput label="Peso (kg)" class="figures" inputmode="decimal" maxlength={5} placeholder="65" value={String(kg ?? '').replace('.', ',')} onchange={(event) => (kg = number(event, [30, 300]))} />
 		</div>
 		<div class="picks" style:--across="3" role="radiogroup" aria-label="Para el cálculo">{#each sexes as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={me.sex === one.value} onclick={() => (me.sex = one.value)}>{one.label}</button>{/each}</div>
 	{/if}
@@ -55,15 +55,8 @@
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 0.5rem;
-	}
-	label {
-		display: grid;
-		gap: 0.375rem;
-		font-size: 0.8125rem;
-		font-weight: 550;
 
-		& input {
-			width: 100%;
+		& :global(input) {
 			text-align: center;
 		}
 	}

@@ -1,3 +1,4 @@
+import { trailOf, type Pending, type Report, type Trail } from './asked.ts';
 import { looksOwed, type AccountPasskey, type AccountSession, type DraftPlace, type Written } from '@botzcore/ui';
 import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -31,6 +32,8 @@ export type Talk = {
 	read: boolean;
 	/** Lo que lleva contestado, mientras contesta. */
 	replying?: string;
+	/** Lo que preguntó a mitad de cada respuesta, y lo que se le contestó. */
+	trail?: Trail;
 	/** Por qué no contestó la última vez, en palabras de la persona. */
 	why?: string;
 	/** Lo último que se le dijo, si se quedó sin respuesta y botzcore puede volver a intentarla. */
@@ -44,9 +47,9 @@ type Session = { id: string; bot: string; name: string | null; machine?: string 
 type Which = 'browser' | 'computer';
 /** Un plugin de un entorno: `at` es su enlace. */
 type Plugin = { id: string; version: string; at?: string; added?: boolean; on?: boolean };
-type Told = { tell: 'sessions'; bot: string; sessions: Session[] } | { tell: 'begun'; session: Session } | { tell: 'chat'; bot: string; session: string; replying: string | null } | { tell: 'replied' | 'said' | 'replying' | 'led' | 'earlier' | 'chat.removed' | 'chat.cut'; bot: string; session: string };
+type Told = { tell: 'sessions'; bot: string; sessions: Session[] } | { tell: 'begun'; session: Session } | { tell: 'chat'; bot: string; session: string; replying: string | null } | { tell: 'mind.report' | 'replied' | 'said' | 'replying' | 'led' | 'earlier' | 'chat.removed' | 'chat.cut'; bot: string; session: string };
 /** Una conversación, como la lleva el motor que reparte botzcore. */
-type Kept = { spoken: Said[]; replying?: string; why?: string; /** La pregunta que se quedó sin respuesta sin saberse por qué. */ interrupted?: string; machine?: string; /** Lo primero que se tiene, si aún falta lo de antes. */ older?: string; largest?: number };
+type Kept = { spoken: Said[]; replying?: string; report?: Report; activities?: Record<string, Report>; why?: string; /** La pregunta que se quedó sin respuesta sin saberse por qué. */ interrupted?: string; machine?: string; /** Lo primero que se tiene, si aún falta lo de antes. */ older?: string; largest?: number };
 interface Engine {
 	readonly link: Link;
 	readonly why?: string;
@@ -130,6 +133,10 @@ export function words(why: string): string {
 		mute: 'El bot no dio respuesta. Inténtalo de nuevo.',
 		offline: 'La máquina de este bot no contesta.',
 		busy: 'Aún está respondiendo: espera a que termine, o páralo.',
+		updating: 'botzcore se está actualizando. Inténtalo en un momento.',
+		provideroffline: 'No se pudo conectar con el proveedor de IA. Revisa tu internet e inténtalo de nuevo.',
+		moving: 'La máquina de este bot está cambiando. Inténtalo en un momento.',
+		preparing: 'La máquina de este bot se está preparando. Inténtalo en un momento.',
 		unsaid: 'Es demasiado largo para decirlo de una vez.',
 		unnamed: 'Ponle un nombre, no muy largo.',
 		missing: 'Eso ya no está en botzcore.',
@@ -263,6 +270,8 @@ class Heart {
 		else [talk.spoken, talk.read] = [now.spoken, true];
 		const last = now.spoken.at(-1);
 		talk.replying = now.replying;
+		const trail = trailOf(now.activities, now.report);
+		if (trail || talk.trail) talk.trail = trail && $state.snapshot(trail);
 		talk.why = now.why ? words(now.why) : undefined;
 		if (now.machine) talk.machine = now.machine;
 		talk.owed = last?.by === 'person' && !last.sender && now.replying === undefined && (now.why || now.interrupted === last.id) && (engine.protocol ?? 0) >= retries ? last.id : undefined;
@@ -342,6 +351,13 @@ class Heart {
 		// El motor solo lleva la cuenta de las que se han mirado: hasta entonces no se le dice nada.
 		await this.#asked.get(key(bot, begun.id));
 		return begun.id;
+	}
+	/** Le contesta a lo que preguntó, y sigue con lo que estaba. */
+	async guide(bot: string, session: string, { turn, id }: Pending, text: string) {
+		const engine = this.#engine;
+		if (engine?.link !== 'open') throw new Error(words('away'));
+		const refused = await engine.ask({ ask: 'chat.guide', bot, session, turn, question: id, text });
+		if (refused) throw new Error(refused === 'busy' ? 'Esa pregunta ya se respondió, o ya no la espera.' : words(refused));
 	}
 	say(bot: string, session: string, text: string, files: Attached[] = []) {
 		const talk = this.#talks.get(key(bot, session));

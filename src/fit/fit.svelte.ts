@@ -1,4 +1,5 @@
 import { lookOf, mentionPartsOf, type Look, type Mood } from '@botzcore/ui';
+import { choicesIn, pendingIn, saidIn, type Pending } from '../shell/asked.ts';
 import { groupName, heart, type Attached, type Talk } from '../shell/heart.svelte.ts';
 import { kept } from '../shell/kept.svelte.ts';
 import { merge } from '../shell/merge.ts';
@@ -374,6 +375,7 @@ class Fit {
 	doingOf = (id: string, room = id): Doing | undefined => {
 		if (!this.#waits(id, room)) return;
 		const talk = this.talkOf(id, room);
+		if (pendingIn(talk)) return { mood: 'waiting', words: 'Espera tu respuesta' };
 		return talk?.replying ? { mood: 'talking', words: 'Escribiendo' } : talk?.replying !== undefined ? { mood: 'thinking', words: 'Pensando' } : { mood: 'recalling', words: 'Leyendo tu mensaje' };
 	};
 	/** Lo que pasa ahora en un chat, y quién lo hace. */
@@ -381,6 +383,14 @@ class Fit {
 		for (const bot of room ? (this.group(room)?.bots ?? [room]) : []) {
 			const now = this.doingOf(bot, room);
 			if (now) return { bot, ...now };
+		}
+	};
+	/** Lo que alguien pregunta en un chat a mitad de lo que hace: no sigue hasta que se le conteste. */
+	askedIn = (room: string): (Pending & { bot: string; session: string }) | undefined => {
+		for (const bot of this.group(room)?.bots ?? [room]) {
+			const talk = this.talkOf(bot, room);
+			const open = pendingIn(talk);
+			if (open) return { ...open, bot, session: talk!.session };
 		}
 	};
 	/** Lo que se le ve hacer a un bot, sea donde sea. */
@@ -437,7 +447,7 @@ class Fit {
 				const text = mark.voice ? (mark.words ?? '') : heard.text;
 				care = mark.job ? undefined : careFor(text);
 				asked = { ...base, id: mark.turn ?? it.id, by: 'yo', text, care, offers: [], ...(mark.spoken && { spoken: true }), ...(mark.voice && { voice: true }), ...(mark.job && { job: true }) };
-				return [asked];
+				return [asked, ...saidIn(talk!.trail?.[it.id], it.at).map((one): Line => ({ id: one.id, at: one.at, session: talk!.session, by: one.by === 'bot' ? id : 'yo', text: plainly(one.text), offers: [], ...(one.choices && { choices: one.choices }), ...(mark.spoken && { spoken: true }) }))];
 			}
 			// Si nadie le había dicho nada, habla por su cuenta: es algo programado en botzcore.
 			const alone = !nth || all[nth - 1].by === 'bot';
@@ -446,10 +456,11 @@ class Fit {
 			const dictated = mark.voice && asked && !asked.text ? transcribed(it.text) : undefined;
 			if (dictated) care = Object.assign(asked!, { text: dictated, care: careFor(dictated) }).care;
 			const offers = this.data.proposals.filter((one) => one.id.startsWith(`${it.id}-`));
-			const text = plainly(it.text);
+			const { text: whole, choices } = choicesIn(it.text);
+			const text = plainly(whole);
 			if (passed(text) && !offers.length) return [];
 			const screen = !care && it === talk!.spoken.at(-1) && wantsScreen(it.text);
-			return text || screen || offers.length || it.pointed?.length || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || (screen ? 'Para esto necesito mi navegador.' : 'Te dejo esto.'), offers, ...(screen && { screen }), ...(it.pointed?.length && { pointed: it.pointed }), ...(mark.spoken && { spoken: true }), ...(alone && { job: true }) }] : [];
+			return text || screen || offers.length || it.pointed?.length || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || (screen ? 'Para esto necesito mi navegador.' : 'Te dejo esto.'), offers, ...(choices && { choices }), ...(screen && { screen }), ...(it.pointed?.length && { pointed: it.pointed }), ...(mark.spoken && { spoken: true }), ...(alone && { job: true }) }] : [];
 		});
 	}
 	readonly rooms = $derived.by((): Room[] => {
@@ -530,6 +541,12 @@ class Fit {
 	async ask(id: string, text: string, mark: About = {}, files: Attached[] = []): Promise<boolean> {
 		const words = text.trim() || (mark.voice ? 'Nota de voz.' : files.length ? 'Mira esto.' : '');
 		if (!words) return false;
+		// Si espera una respuesta, lo que se le diga es esa.
+		const open = this.askedIn(id);
+		if (open && text.trim() && !files.length && !mark.job) {
+			this.troubles[id] = undefined;
+			return heart.guide(open.bot, open.session, open, text.trim()).then(() => true, (error: Error) => ((this.troubles[id] = error.message), false));
+		}
 		return this.group(id) ? this.#round(id, words, mark, files) : this.#tell(id, id, words, mark, files);
 	}
 	/** En qué máquina está el navegador de un bot, para lo que se habla en un chat. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Select } from '@botzcore/ui';
+	import { Button, Select, ToolButton } from '@botzcore/ui';
 	import Dumbbell from '@lucide/svelte/icons/dumbbell';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
@@ -79,13 +79,13 @@
 			</section>
 		{/if}
 		<section class="sheet box">
-			<header><h2 class="part-title">Metas</h2><button type="button" class="tool" aria-label="Nueva meta" title="Nueva meta" onclick={() => (shell.goal = true)}><Plus size={19} strokeWidth={2} /></button></header>
+			<header><h2 class="part-title">Metas</h2><ToolButton label="Nueva meta" onclick={() => (shell.goal = true)}><Plus size={19} strokeWidth={2} /></ToolButton></header>
 			{#if goals.length}
-				<ul class="rows">{#each goals as one (one.id)}<li class="row"><span class="fill"><Tick checked={!!one.done} leaving={leaving.includes(one.id)} onchange={(done) => reach(one.id, done)} ongone={() => stay(one.id)}>{one.text}</Tick>{#if one.until && !one.done}<span class="quiet day">Para el {dateShort(one.until)}</span>{/if}</span><button type="button" class="tool" aria-label="Quitar {one.text}" onclick={() => fit.dropGoal(one.id)}><X size={18} strokeWidth={1.75} /></button></li>{/each}</ul>
+				<ul class="rows">{#each goals as one (one.id)}<li class="row"><span class="fill"><Tick checked={!!one.done} leaving={leaving.includes(one.id)} onchange={(done) => reach(one.id, done)} ongone={() => stay(one.id)}>{one.text}</Tick>{#if one.until && !one.done}<span class="quiet day">Para el {dateShort(one.until)}</span>{/if}</span><ToolButton label="Quitar {one.text}" onclick={() => fit.dropGoal(one.id)}><X size={18} strokeWidth={1.75} /></ToolButton></li>{/each}</ul>
 			{:else}<button type="button" class="pick wide-pick" onclick={() => (shell.goal = true)}>Ponerme una meta</button>{/if}
 			{#if reached.length}
 				<h3 class="reached">Logradas</h3>
-				<ul class="rows">{#each reached as one (one.id)}<li class="row"><span class="fill"><Tick checked onchange={() => reach(one.id, false)}>{one.text}</Tick><span class="quiet day">{dateShort(dayOf(one.done!))}</span></span><button type="button" class="tool" aria-label="Quitar {one.text}" onclick={() => fit.dropGoal(one.id)}><X size={18} strokeWidth={1.75} /></button></li>{/each}</ul>
+				<ul class="rows">{#each reached as one (one.id)}<li class="row"><span class="fill"><Tick checked onchange={() => reach(one.id, false)}>{one.text}</Tick><span class="quiet day">{dateShort(dayOf(one.done!))}</span></span><ToolButton label="Quitar {one.text}" onclick={() => fit.dropGoal(one.id)}><X size={18} strokeWidth={1.75} /></ToolButton></li>{/each}</ul>
 			{/if}
 		</section>
 	</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ToolButton } from '@botzcore/ui';
 	import type { Snippet } from 'svelte';
 	import Chart from '@lucide/svelte/icons/chart-column';
 	import Rows from '@lucide/svelte/icons/table-2';
@@ -11,7 +12,7 @@
 <section class="sheet box">
 	<header>
 		{#if choose}{@render choose()}{:else}<h2 class="part-title">{title}</h2>{/if}
-		<button type="button" class="tool" aria-pressed={table} aria-label={table ? 'Ver el gráfico' : 'Ver los números'} title={table ? 'Ver el gráfico' : 'Ver los números'} onclick={() => (table = !table)}>{#if table}<Chart size={17} strokeWidth={1.75} />{:else}<Rows size={17} strokeWidth={1.75} />{/if}</button>
+		<ToolButton label={table ? 'Ver el gráfico' : 'Ver los números'} aria-pressed={table} onclick={() => (table = !table)}>{#if table}<Chart size={17} strokeWidth={1.75} />{:else}<Rows size={17} strokeWidth={1.75} />{/if}</ToolButton>
 	</header>
 	{#if table}
 		<div class="all">
@@ -26,7 +27,7 @@
 
 <style>
 	/* Pequeño a la vista y cómodo para el dedo. */
-	.tool {
+	header :global(.tool) {
 		position: relative;
 
 		&::after {

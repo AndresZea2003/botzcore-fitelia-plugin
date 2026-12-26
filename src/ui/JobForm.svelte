@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, Segments, Select, Switch, TextField } from '@botzcore/ui';
+	import { Button, Modal, Segments, Select, Switch, TextArea, TextField } from '@botzcore/ui';
 	import { untrack } from 'svelte';
 	import { agenda } from '../fit/agenda.svelte';
 	import { careFor, unsafe } from '../fit/care';
@@ -90,7 +90,7 @@
 	{#if here.length}
 		<form id="programar" class="form" onsubmit={done} novalidate>
 			{#if here.length > 1}<TextField label="Quién la hace" group><Select bind:value={bot} options={here.map((one) => ({ value: one.id, label: `${one.name}, ${craftOf(one.craft).label.toLowerCase()}` }))} label="Quién la hace" /></TextField>{/if}
-			<TextField label="Qué quieres que haga" problem={tried ? wrong.task : undefined}><textarea class="settings-input" bind:this={field} bind:value={task} rows="2" maxlength="2000" placeholder="Dame una idea fácil para el almuerzo"></textarea></TextField>
+			<TextArea label="Qué quieres que haga" problem={tried ? wrong.task : undefined} bind:element={field} bind:value={task} rows={2} maxlength={2000} placeholder="Dame una idea fácil para el almuerzo" />
 			{#if !task && craft}<div class="actions ideas">{#each ideas[craft] as idea (idea.label)}<button type="button" class="chip" onclick={() => ([task, time, days, often] = [idea.task, idea.time, [...idea.days], 'semana'])}>{idea.label}</button>{/each}</div>{/if}
 			{#if care}<div class="care" role="note"><strong>{care.title}</strong><p>{care.text}</p></div>{/if}
 			{#if every}<p class="quiet">{oftenSaid({ minutes: every })}, y eso se cambia en botzcore. La próxima: {daySaid(dayOf(first), fit.today).toLowerCase()}, {hour(first)}</p>
@@ -116,11 +116,6 @@
 </Modal>
 
 <style>
-	textarea {
-		height: auto;
-		padding-block: 0.5rem;
-		resize: vertical;
-	}
 	.care {
 		padding: 0.75rem 0.875rem;
 		border-radius: var(--round-md);

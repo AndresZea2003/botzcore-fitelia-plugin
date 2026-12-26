@@ -1,3 +1,4 @@
+import { aloud } from '../shell/asked';
 import { seedOf } from '@botzcore/ui';
 import { untrack } from 'svelte';
 import { fit } from '../fit/fit.svelte';
@@ -97,12 +98,12 @@ class Call {
 					read.add(one.id);
 					// Lo que es para un profesional se enseña en grande, se esté en lo que se esté.
 					if (one.care) this.big = true;
-					if (one.by !== 'yo' && spoken(one.text)) this.#queue.push({ bot: one.by, text: spoken(one.text) });
+					if (one.by !== 'yo' && spoken(one.text)) this.#queue.push({ bot: one.by, text: aloud(spoken(one.text), one.choices) });
 				}
 				this.#next();
 			});
 			$effect(() => {
-				if (this.#held.length && !fit.doingIn(id)) untrack(() => this.say());
+				if (this.#held.length && (!fit.doingIn(id) || fit.askedIn(id))) untrack(() => this.say());
 			});
 		});
 		this.#listen();
@@ -184,7 +185,7 @@ class Call {
 	/** Le dice algo a quien está al otro lado, por el mismo camino que un mensaje escrito. Si aún contestan, espera. */
 	say(text = '') {
 		if (text) this.#held.push(text);
-		if (!this.room || !this.#held.length || fit.doingIn(this.room)) return;
+		if (!this.room || !this.#held.length || (fit.doingIn(this.room) && !fit.askedIn(this.room))) return;
 		const [room, words] = [this.room, this.#held.join('. ').replace(/([.!?…])\. /g, '$1 ')];
 		this.#held = [];
 		void fit.ask(room, words, { spoken: true });

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, TextField } from '@botzcore/ui';
+	import { Button, Modal, TextField, TextInput } from '@botzcore/ui';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import { untrack } from 'svelte';
 	import { unsafe } from '../fit/care';
@@ -32,7 +32,7 @@
 <Modal open={!!shell.habit} title={own ? (had?.name ?? '') : had ? 'Cambiar hábito' : 'Nuevo hábito'} width="24rem" onclose={() => (shell.habit = undefined)}>
 	<form id="habito" class="form" onsubmit={save}>
 		{#if !own}
-			<TextField label="Qué quieres hacer" problem={wrong ? 'Eso no es bueno para ti. Prueba con otro.' : undefined}><input class="settings-input" bind:value={name} maxlength="50" autocomplete="off" /></TextField>
+			<TextInput label="Qué quieres hacer" problem={wrong ? 'Eso no es bueno para ti. Prueba con otro.' : undefined} bind:value={name} maxlength={50} autocomplete="off" />
 			{#if !had && !name}<div class="actions">{#each ideas as one (one)}<button type="button" class="chip" onclick={() => (name = one)}>{one}</button>{/each}</div>{/if}
 		{/if}
 		<TextField label={had?.id === 'sueno' ? 'Horas por noche' : 'Veces al día'.replace('Veces', had?.id === 'agua' ? 'Vasos' : 'Veces')} group>

@@ -2,10 +2,12 @@
 type Bot = { id: string; name: string; created: number; rules: string; look?: string | null; machine?: string | null };
 type Attached = { id: string; name: string; kind: string; size: number };
 type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; files?: Attached[] };
-type Talk = { spoken: Said[]; replying?: string; why?: string; interrupted?: string; older?: string };
+/** Lo que un bot pregunta a mitad de lo que hace, como lo cuenta botzcore. */
+type Report = { question: string; dialogue: { turn: string; waiting: boolean; closed: boolean; entries: { id: string; prompt: string | null; answer: string | null; after?: number }[] } };
+type Talk = { report?: Report; activities?: Record<string, Report>; spoken: Said[]; replying?: string; why?: string; interrupted?: string; older?: string };
 type Known = { link: string; why?: string; bots: Bot[]; listed: boolean; talks: Record<string, Talk>; wholes: Record<string, string> };
 /** `fallo` es por qué no se contestó lo último: botzcore lo recuerda también al volver a abrir. */
-type Session = { id: string; bot: string; name: string | null; spoken: Said[]; fallo?: string };
+type Session = { report?: Report; activities?: Record<string, Report>; id: string; bot: string; name: string | null; spoken: Said[]; fallo?: string };
 type Draft = { text: string; files: Attached[] };
 // Los bots y lo hablado son de cada entorno: el que haya al conectarse, que es lo que hace una línea de verdad.
 let at = 'e-personal';
@@ -117,10 +119,15 @@ export class Engine {
 	/** Lo apunta antes de contarlo, como el motor de verdad: es él quien lleva las conversaciones, y las olvida si se corta la línea. */
 	#tell(told: Record<string, any>) {
 		const talk = this.talks[told.session];
-		if (told.tell === 'chat') this.talks[told.session] = { spoken: told.spoken, replying: told.replying ?? undefined, why: told.why, interrupted: told.interrupted, older: told.older };
+		if (told.tell === 'chat') this.talks[told.session] = { report: told.live_activity ?? undefined, activities: told.activities, spoken: told.spoken, replying: told.replying ?? undefined, why: told.why, interrupted: told.interrupted, older: told.older };
 		if (talk && told.tell === 'earlier') (talk.spoken = [...told.spoken, ...talk.spoken]), (talk.older = told.older);
-		if (talk && told.tell === 'said') talk.spoken.push(told.spoken), (talk.why = undefined);
+		if (talk && told.tell === 'said') {
+			talk.spoken.push(told.spoken), (talk.why = undefined);
+			// Lo de un turno acabado va con el mensaje con que terminó.
+			if (told.spoken.by === 'bot' && talk.report) (talk.activities = { ...talk.activities, [told.spoken.id]: talk.report }), (talk.report = undefined);
+		}
 		if (talk && told.tell === 'chat.removed') talk.spoken = talk.spoken.filter((one) => !told.messages.includes(one.id));
+		if (talk && told.tell === 'mind.report') talk.report = told.report;
 		if (talk && told.tell === 'replying') (talk.replying = told.text), (talk.why = talk.interrupted = undefined);
 		if (talk && told.tell === 'replied') (talk.replying = undefined), (talk.why = told.why ?? undefined);
 		this.heard(told);
@@ -351,7 +358,23 @@ export class Engine {
 			// La papelera se lleva lo programado en ella.
 			write('agenda', jobs().filter((it) => it.session !== ask.session));
 			this.heard({ tell: 'sessions', bot: ask.bot, sessions: sessions.filter((it) => it.bot === ask.bot && it.id !== ask.session).map(({ spoken: _, ...it }) => it) });
-		} else if (ask.ask === 'chat.look') this.#tell({ tell: 'chat', bot: ask.bot, session: ask.session, spoken: structuredClone(one?.spoken ?? []), replying: null, why: one?.fallo && one.fallo !== 'nada' ? one.fallo : undefined, interrupted: one?.fallo === 'nada' ? one.spoken.at(-1)?.id : undefined });
+		} else if (ask.ask === 'chat.look') this.#tell({ tell: 'chat', bot: ask.bot, session: ask.session, spoken: structuredClone(one?.spoken ?? []), replying: one?.report && !one.report.dialogue.closed ? '' : null, live_activity: one?.report && !one.report.dialogue.closed ? one.report : null, activities: one?.activities, why: one?.fallo && one.fallo !== 'nada' ? one.fallo : undefined, interrupted: one?.fallo === 'nada' ? one.spoken.at(-1)?.id : undefined });
+		else if (ask.ask === 'chat.guide') {
+			const report = one?.report;
+			const open = report?.dialogue.entries.find((it) => it.id === ask.question);
+			if (!report || report.dialogue.closed || report.dialogue.turn !== ask.turn || !open || open.answer !== null) return 'busy';
+			(open.answer = ask.text), (open.after = report.dialogue.entries.length), (report.dialogue.waiting = false);
+			write('sesiones', sessions);
+			this.#tell({ tell: 'mind.report', bot: ask.bot, session: ask.session, report: structuredClone(report) });
+			void wait(900).then(() => {
+				report.dialogue.closed = true;
+				const spoken: Said = { id: crypto.randomUUID(), by: 'bot', text: `Listo, con «${ask.text}».`, at: Date.now() };
+				write('sesiones', read<Session[]>('sesiones', []).map((it) => (it.id === ask.session ? { ...it, report, activities: { ...it.activities, [spoken.id]: report }, spoken: [...it.spoken, spoken] } : it)));
+				this.#tell({ tell: 'mind.report', bot: ask.bot, session: ask.session, report: structuredClone(report) });
+				this.#tell({ tell: 'said', bot: ask.bot, session: ask.session, spoken });
+				this.#tell({ tell: 'replied', bot: ask.bot, session: ask.session, why: null });
+			});
+		}
 		else if (ask.ask === 'chat.stop') this.#stops.add(ask.session);
 		else if (ask.ask === 'chat.say') {
 			if (!one) return 'missing';
@@ -375,6 +398,12 @@ export class Engine {
 		if (!again) add('person', text, files);
 		this.#tell({ tell: 'replying', bot, session, text: '' });
 		await wait(1100);
+		// Con «PREGÚNTAME», pregunta y no sigue hasta que se le conteste.
+		if (text.includes('PREGÚNTAME')) {
+			const report: Report = { question: read<Session[]>('sesiones', []).find((it) => it.id === session)!.spoken.at(-1)!.id, dialogue: { turn: crypto.randomUUID(), waiting: true, closed: false, entries: [{ id: crypto.randomUUID(), prompt: text.includes('LIBRE') ? '¿Cuánto tiempo tienes hoy?' : `¿Qué quieres entrenar?\n<!--botz:${text.includes('VARIAS') ? 'multi' : 'single'}:1-->\n- Pierna — Es lo que toca hoy\n- Espalda\n- Descansar`, answer: null }] } };
+			write('sesiones', read<Session[]>('sesiones', []).map((it) => (it.id === session ? { ...it, report } : it)));
+			return this.#tell({ tell: 'mind.report', bot, session, report: structuredClone(report) });
+		}
 		if (mode() === 'callado') return failing('bodiless'), this.#tell({ tell: 'replied', bot, session, why: 'bodiless' });
 		const whole = answer(text, this.known.bots.find((one) => one.id === bot)!, files, this.known.bots);
 		for (let at = 6; at < whole.length + 6; at += 6) {

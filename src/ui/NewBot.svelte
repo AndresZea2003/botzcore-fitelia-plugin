@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar, Button, defaultLook, lookOf, Modal, seedOf, Select, shapes, TextField, tints, type Look } from '@botzcore/ui';
+	import { Avatar, Button, defaultLook, type Look, lookOf, Modal, seedOf, Select, shapes, TextField, TextInput, tints, ToolButton } from '@botzcore/ui';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Dices from '@lucide/svelte/icons/dices';
 	import { untrack } from 'svelte';
@@ -65,10 +65,10 @@
 		<form id="nuevo-bot" class="form" onsubmit={make} novalidate>
 			<div class="stage">
 				<Avatar avatar={chosen ? lookOf(chosen) : look} size={112} seed={chosen ? seedOf(chosen.id) : 11} watch playful soft quiet />
-				{#if !chosen}<button type="button" class="tool" aria-label="Otro aspecto" title="Otro aspecto" onclick={another}><Dices size={18} strokeWidth={1.75} /></button>{/if}
+				{#if !chosen}<ToolButton label="Otro aspecto" onclick={another}><Dices size={18} strokeWidth={1.75} /></ToolButton>{/if}
 			</div>
 			{#if fit.others.length}<TextField label="Quién" group><Select bind:value={had} options={[{ value: '', label: 'Uno nuevo' }, ...fit.others.map((one) => ({ value: one.id, label: one.name }))]} label="Quién" /></TextField>{/if}
-			{#if !chosen}<TextField label="Nombre" problem={taken ? 'Ya hay un bot con ese nombre.' : undefined}><input class="settings-input" bind:value={name} maxlength="40" autocomplete="off" spellcheck="false" aria-invalid={taken} /></TextField>{/if}
+			{#if !chosen}<TextInput label="Nombre" problem={taken ? 'Ya hay un bot con ese nombre.' : undefined} bind:value={name} maxlength={40} autocomplete="off" spellcheck="false" aria-invalid={taken} />{/if}
 			{#if trouble || heart.link !== 'open'}<p class="late" role="status" {@attach (one) => void (trouble && inView(one))}>{trouble || (heart.link === 'reaching' ? 'Buscando tus bots en botzcore…' : 'botzcore no contesta ahora.')}</p>{/if}
 		</form>
 	{/if}
@@ -90,7 +90,7 @@
 		place-items: center;
 		height: 9rem;
 
-		& .tool {
+		& :global(.tool) {
 			position: absolute;
 			right: 0;
 			bottom: 0;

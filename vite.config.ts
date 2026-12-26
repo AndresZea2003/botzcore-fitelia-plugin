@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, type Plugin } from 'vite';
+import { inherit } from './scripts/hereda.ts';
 import { packed, withoutCode } from './scripts/ligero.ts';
 
 // La parte de página del plugin: un solo módulo (built/ui.js) con todo dentro, también sus estilos, que se pone en una raíz en sombra
@@ -29,6 +30,8 @@ const onlyUsed: Plugin = {
 		handler: () => ({ moduleSideEffects: false })
 	}
 };
+
+inherit({ look: 'node_modules/@botzcore/ui', to: 'src/css/heredado.css', host: true, retint: ':is(main, dialog, .mini, .offer, #lateral)' });
 
 export default defineConfig({
 	// En modo librería Vite no lo pone, y algunas dependencias lo leen.

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import { Avatar, defaultLook, Switch } from '@botzcore/ui';
+	import { Avatar, defaultLook, Switch, TextInput, ToolButton } from '@botzcore/ui';
 	import { fly } from 'svelte/transition';
 	import { eased } from '@botzcore/ui/look';
 	import { crafts } from '../fit/crafts';
@@ -47,7 +47,7 @@
 	<div class="welcome">
 		{#if !step && diaries.many}<div class="where"><PlaceMenu look="chip" />{#if diaries.here && shared(diaries.here)}<p class="quiet">{sharing(diaries.here)}</p>{/if}</div>{/if}
 		<header>
-			{#if step}<button type="button" class="tool" aria-label="Atrás" onclick={() => move(-1)}><ChevronLeft size={24} strokeWidth={1.75} /></button>{/if}
+			{#if step}<ToolButton label="Atrás" onclick={() => move(-1)}><ChevronLeft size={24} strokeWidth={1.75} /></ToolButton>{/if}
 			<ol aria-label="Paso {step + 1} de {steps}">{#each titles.slice(0, steps) as one, at (one)}<li class={{ on: at <= step }}></li>{/each}</ol>
 		</header>
 		<div class="sun-top"><Ring many={steps} done={step + Number(ready)} size={136} label="Paso {step + 1} de {steps}"><Avatar avatar={{ ...defaultLook, shape: guide.face[0], tint: guide.face[1] }} size={80} seed={step + 3} mood={ready ? 'happy' : 'listening'} watch playful quiet /></Ring></div>
@@ -56,7 +56,7 @@
 				<h1 class="page-title">{titles[step]}</h1>
 				{#if step === 0}
 					<div class="picks" style:--across="1" role="radiogroup" aria-label={titles[0]}>{#each aims as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={aim === one.value} onclick={() => (aim = one.value)}><img src={aimArt[one.value]} alt="" />{one.label}</button>{/each}</div>
-					<input class="settings-input" bind:value={me.name} maxlength="40" placeholder="Tu nombre, si quieres" aria-label="Tu nombre" autocomplete="off" />
+					<TextInput label="Tu nombre" inline bind:value={me.name} maxlength={40} placeholder="Tu nombre, si quieres" autocomplete="off" />
 				{:else if step === 1}
 					<div class="picks tall" style:--across="3" role="radiogroup" aria-label="Dónde">{#each places as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={place === one.value} onclick={() => (place = one.value)}><img src={placeArt[one.value]} alt="" />{one.label.replace(/^En (el )?/, '').replace(/^./, (it) => it.toUpperCase())}</button>{/each}</div>
 					<div class="picks" style:--across="1" role="radiogroup" aria-label="Cuánto">{#each levels as one (one.value)}<button type="button" class="pick" role="radio" aria-checked={level === one.value} onclick={() => (level = one.value)}><img src={levelArt[one.value]} alt="" />{one.label}</button>{/each}</div>
@@ -98,7 +98,7 @@
 		gap: 0.75rem;
 		height: 2.75rem;
 
-		& .tool {
+		& :global(.tool) {
 			width: 2.75rem;
 			height: 2.75rem;
 			margin-left: -0.75rem;

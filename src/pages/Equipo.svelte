@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ago, Avatar, Button, defaultLook, Segments, Select } from '@botzcore/ui';
+	import { ago, Avatar, Button, defaultLook, Segments, Select, ToolButton } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Phone from '@lucide/svelte/icons/phone';
@@ -75,7 +75,7 @@
 						{@const bot = room.name ? undefined : fit.bot(room.id)}
 						<li><a href={at(`/equipo?con=${room.id}`)} class={{ current: open?.id === room.id, unread: room.unread }} aria-current={open?.id === room.id ? 'true' : undefined}>
 							<Faces {room} size={52} />
-							<span class="what"><span class="top"><span class="name cut">{titleOf(room)}</span>{#if last}<time datetime={new Date(last.at).toISOString()}>{ago(last.at, Date.now()).replace('hace ', '')}</time>{/if}</span><span class="under"><span class="last cut">{bot && !bot.here ? 'Ya no está en botzcore' : now ? `${room.name ? `${fit.nameOf(now.bot)}: ` : ''}${now.words}…` : last ? `${(room.name || last.by === 'yo') && !last.call ? `${fit.nameOf(last.by)}: ` : ''}${lineOf(last)}` : (bot?.does ?? room.bots.map(fit.nameOf).join(', '))}</span>{#if room.unread}<span class="many figures">{room.unread}</span>{/if}</span></span>
+							<span class="what"><span class="top"><span class="name cut">{titleOf(room)}</span>{#if last}<time datetime={new Date(last.at).toISOString()}>{ago(last.at, Date.now()).replace('hace ', '')}</time>{/if}</span><span class="under"><span class="last cut">{bot && !bot.here ? 'Ya no está en botzcore' : now ? `${room.name ? `${fit.nameOf(now.bot)}: ` : ''}${now.words}${now.mood === 'waiting' ? '' : '…'}` : last ? `${(room.name || last.by === 'yo') && !last.call ? `${fit.nameOf(last.by)}: ` : ''}${lineOf(last)}` : (bot?.does ?? room.bots.map(fit.nameOf).join(', '))}</span>{#if room.unread}<span class="many figures">{room.unread}</span>{/if}</span></span>
 						</a>{#if now}<InkRim {now} />{/if}</li>
 					{/each}
 					{#each missing as one (one.value)}
@@ -95,7 +95,7 @@
 						{#if shown!.bots.length > 1}<Select value={screen!.id} options={fit.bots.filter((one) => shown!.bots.includes(one.id)).map((one) => ({ value: one.id, label: `Pantalla de ${one.name}` }))} label="Qué pantalla se ve" onchange={see} />
 						{:else}<h2 class="part-title cut">Pantalla de {screen!.name}</h2>{/if}
 						<span class="gap"></span>
-						{#if beside}<button type="button" class="tool" aria-label="Cerrar la pantalla" title="Cerrar la pantalla" onclick={() => see()}><X size={18} strokeWidth={1.75} /></button>{/if}
+						{#if beside}<ToolButton label="Cerrar la pantalla" onclick={() => see()}><X size={18} strokeWidth={1.75} /></ToolButton>{/if}
 					</header>
 					{#key `${shown!.id}/${screen!.id}`}<Drive bot={screen!} room={shown!.id} />{/key}
 				</div></div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AccountView, Button, ConfirmButton, Modal, Segments, Select, Switch, TextField } from '@botzcore/ui';
+	import { AccountView, Button, ConfirmButton, Modal, Segments, Select, Switch, TextArea, TextField, TextInput } from '@botzcore/ui';
 	import { theme } from '@botzcore/ui/look';
 	import Check from '@lucide/svelte/icons/check';
 	import Download from '@lucide/svelte/icons/download';
@@ -61,7 +61,7 @@
 				<p class="quiet">{sharing(diaries.here)}</p>
 			</section>{/if}
 			<section class="sheet box form">
-				<TextField label="Nombre"><input class="settings-input" bind:value={me.name} maxlength="40" autocomplete="off" /></TextField>
+				<TextInput label="Nombre" bind:value={me.name} maxlength={40} autocomplete="off" />
 				<TextField label="Lo que buscas" group><Select bind:value={me.aim} options={aims} label="Lo que buscas" /></TextField>
 				<TextField label="Dónde entrenas" group><Select bind:value={me.place} options={places} label="Dónde entrenas" /></TextField>
 				<TextField label="Tu nivel" group><Select bind:value={me.level} options={levels} label="Tu nivel" /></TextField>
@@ -69,7 +69,7 @@
 			</section>
 			<section class="sheet box form">
 				<div class="line"><Switch bind:checked={me.gentle}>Ir suave</Switch></div>
-				<TextField label="Algo que tus bots deban saber"><textarea class="settings-input" rows="2" maxlength="300" bind:value={me.cares} placeholder="No como lácteos, me molesta una rodilla…"></textarea></TextField>
+				<TextArea label="Algo que tus bots deban saber" rows={2} maxlength={300} bind:value={me.cares} placeholder="No como lácteos, me molesta una rodilla…" />
 			</section>
 		</div>
 		<div class="stack">
@@ -169,11 +169,6 @@
 	}
 	.line {
 		font-weight: 550;
-	}
-	textarea {
-		height: auto;
-		padding-block: 0.5rem;
-		resize: vertical;
 	}
 	.looks {
 		display: grid;

@@ -14,7 +14,7 @@
 	"devDependencies": {
 		"@ark-ui/svelte": "^5.25.2",
 		"@botzcore/cli": "^0.7.0",
-		"@botzcore/ui": "0.36.1",
+		"@botzcore/ui": "0.37.0",
 		"@fontsource-variable/figtree": "^5.3.1",
 		"@fontsource-variable/montserrat": "^5.3.1",
 		"@lucide/svelte": "^1.88.0",
@@ -29,7 +29,7 @@
 		"vite": "^8.4.1"
 	},
 	"patchedDependencies": {
-		"@botzcore/ui@0.36.1": "scripts/patches/botzcore-ui-0.36.1.patch"
+		"@botzcore/ui@0.37.0": "scripts/patches/botzcore-ui-0.37.0.patch"
 	},
-	"version": "0.5.1"
+	"version": "0.5.2"
 }

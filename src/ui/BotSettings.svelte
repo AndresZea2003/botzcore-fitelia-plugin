@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Tabs } from '@ark-ui/svelte';
-	import { Avatar, AvatarEditor, Button, ConfirmButton, seedOf, Select, SettingsDialog, TextField, type Look } from '@botzcore/ui';
+	import { Avatar, AvatarEditor, Button, ConfirmButton, type Look, seedOf, Select, SettingsDialog, TextArea, TextField, TextInput } from '@botzcore/ui';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import IdCard from '@lucide/svelte/icons/id-card';
@@ -94,10 +94,10 @@
 			{#key one.id}
 				<Tabs.Content value="perfil" class="settings-pane">
 					<div class="parts">
-						{#if one.here}<TextField label="Nombre" problem={wrong}><input class="settings-input" bind:value={name} maxlength="40" autocomplete="off" spellcheck="false" aria-invalid={!!wrong} onchange={rename} /></TextField>
+						{#if one.here}<TextInput label="Nombre" problem={wrong} bind:value={name} maxlength={40} autocomplete="off" spellcheck="false" aria-invalid={!!wrong} onchange={rename} />
 						{:else}<p class="quiet">{one.name} ya no está en botzcore, así que no puede contestar.</p>{/if}
 						<TextField label="En qué ayuda" group><Select bind:value={() => member.craft, (to) => fit.retrain(one.id, to)} options={crafts.map(({ value, label }) => ({ value, label }))} label="En qué ayuda" /></TextField>
-						{#if one.here && profiles.able(one.id)}<TextField label="A qué se dedica" hint="Lo leen tus demás bots para saber cuándo consultarle. No pongas aquí datos de tu salud."><textarea class="settings-input" rows="3" maxlength="600" placeholder={craftOf(member.craft).about} value={about ?? profiles.of(one.id)} oninput={(event) => tellAbout(one.id, event.currentTarget.value)}></textarea></TextField>{/if}
+						{#if one.here && profiles.able(one.id)}<TextArea label="A qué se dedica" hint="Lo leen tus demás bots para saber cuándo consultarle. No pongas aquí datos de tu salud." rows={3} maxlength={600} placeholder={craftOf(member.craft).about} value={about ?? profiles.of(one.id)} oninput={(event) => tellAbout(one.id, event.currentTarget.value)} />{/if}
 						<VoicePick bot={one} />
 						{#if one.here}<div class="actions"><Button icon={Phone} label="Llamar" look="bordered" onclick={() => (shut(), void call.start(one.id))} /><Button icon={ExternalLink} label="Verlo en botzcore" look="bordered" onclick={home} /></div>{/if}
 						<div class="actions leave">

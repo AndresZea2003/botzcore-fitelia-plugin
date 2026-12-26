@@ -29,7 +29,7 @@
 	let wasFace: Bot | undefined;
 	const face = $derived((wasFace = bots.find((one) => one.id === call.speaking) ?? bots[0] ?? wasFace));
 	const live = $derived(!!call.room && call.phase === 'live');
-	const thinking = $derived(live && call.room ? fit.doingIn(call.room) : undefined);
+	const thinking = $derived(live && call.room && !fit.askedIn(call.room) ? fit.doingIn(call.room) : undefined);
 	const caption = $derived(call.draft || call.saying);
 	const telling = $derived(
 		!call.room ? 'Terminada' : call.phase === 'connecting' ? 'Llamando…' : call.speaking ? (bots.length > 1 ? `Habla ${fit.nameOf(call.speaking)}` : 'Hablando') : thinking ? `${thinking.words}…` : call.trouble || (call.muted ? 'Silenciado' : call.hearing ? (bots.length > 1 ? 'Te oyen' : 'Te oye') : bots.length > 1 ? 'Te escuchan' : 'Te escucha')

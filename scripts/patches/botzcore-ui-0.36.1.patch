@@ -355,27 +355,72 @@ diff --git a/avatar/life.js b/avatar/life.js
 diff --git a/avatar-editor/LookEditor.svelte b/avatar-editor/LookEditor.svelte
 --- a/avatar-editor/LookEditor.svelte
 +++ b/avatar-editor/LookEditor.svelte
-@@ -29,3 +29,6 @@
+@@ -27,6 +27,33 @@ const kept = $derived.by(() => {
+ // Whether each state's own picture is of a character. Drawing a character is work, and all of them at once at the
+ // click held the page still for a moment: they follow one by one instead, a frame apart, and the page answers at once.
  const order = occasions.flatMap(({ moods }) => moods);
--let turned = $state(order.map(() => look.alive));
 +// The one under the pointer. Only that one and the one on show move: all of them at once held the page to a crawl.
 +let over = $state();
-+// As it opens, too: a dot each, and the characters come one by one.
-+let turned = $state(order.map(() => false));
++// How many of the small pictures are drawn already, the shapes first. All of them at once held a slow phone still for seconds
++// as this opened: they come a row at a time, in the room kept for them, and those of the states once they are about to be seen.
++const row = 7;
++let drawn = $state(0);
++let near = $state(false);
++let bento = $state();
++$effect(() => {
++    if (!bento || near)
++        return;
++    const seen = new IntersectionObserver((all) => all.some((one) => one.isIntersecting) && (near = true), { rootMargin: '160px' });
++    seen.observe(bento);
++    return () => seen.disconnect();
++});
++$effect(() => {
++    const most = (parts === 'states' ? 0 : among.length) + (near ? order.length : 0);
++    let waiting = 0;
++    const next = () => {
++        if (drawn >= most)
++            return;
++        drawn = Math.min(most, drawn + row);
++        waiting = requestAnimationFrame(next);
++    };
++    waiting = requestAnimationFrame(next);
++    return () => cancelAnimationFrame(waiting);
++});
+ let turned = $state(order.map(() => look.alive));
  $effect(() => {
-@@ -46,3 +49,3 @@
-     const wait = () => {
--        waiting = idle ? requestIdleCallback(turn, { timeout: 400 }) : requestAnimationFrame(turn);
-+        waiting = idle ? requestIdleCallback(turn, { timeout: 50 }) : requestAnimationFrame(turn);
-     };
-@@ -130,3 +133,4 @@
+     const alive = look.alive;
+@@ -105,9 +132,9 @@ function change(part) {
+ 			<Switch checked={look.eyes === 'visor'} onchange={(on) => change({ eyes: on ? 'visor' : 'pill' })}>Visor</Switch>
+ 		</div>
+ 		<RadioGroup.Root class="look-choices" aria-label="Forma" value={look.shape} onValueChange={({ value }) => value && change({ shape: value as Shape })}>
+-			{#each among as shape (shape)}
++			{#each among as shape, at (shape)}
+ 				<RadioGroup.Item class="look-choice" value={shape} title={shapeNames[shape]} onpointerenter={() => peek(shape)} onpointerleave={() => peek()}>
+-					<Avatar avatar={{ ...kept.on, shape }} size={36} still />
++					{#if at < drawn}<Avatar avatar={{ ...kept.on, shape }} size={36} still />{:else}<span style="display:block;width:36px;height:36px"></span>{/if}
+ 					<RadioGroup.ItemHiddenInput aria-label={shapeNames[shape]} />
+ 				</RadioGroup.Item>
+ 			{/each}
+@@ -121,18 +148,19 @@ function change(part) {
+ 	<div class="look-part">
+ 		<span class="look-label">Estado <b>{moodNotes[shown].name}</b> {#key told}<span class="look-told">{told}</span>{/key}</span>
+ 		<div class="look-states">
+-		<div class="look-states-bento">
++		<div class="look-states-bento" bind:this={bento}>
+ 			{#each occasions as { name, moods } (name)}
+ 				<div class="look-states-group" class:gone={moods.every(lost)} inert={moods.every(lost)}>
+ 					<p class="look-states-label">{name}</p>
+ 					<div class="look-states-grid">
+ 						{#each moods as mood (mood)}
  							{@const hushed = isVoiced(mood) && (!look.heard || look.hushed.includes(mood))}
 -							<div class="look-state" class:on={shown === mood} class:gone={lost(mood)} inert={lost(mood)}>
 +							<!-- svelte-ignore a11y_no_static_element_interactions -->
 +							<div class="look-state" class:on={shown === mood} class:gone={lost(mood)} inert={lost(mood)} onpointerenter={() => (over = mood)} onpointerleave={() => (over = undefined)}>
  								<Tooltip.Root openDelay={400} closeDelay={0} closeOnPointerDown={false} positioning={{ placement: 'top', gutter: 6 }} lazyMount unmountOnExit>
-@@ -134,3 +138,3 @@
+ 									<Tooltip.Trigger class="look-state-pick" aria-pressed={shown === mood} onclick={() => show(mood)}>
  										<!-- The bot itself in it, over and over and in silence. -->
 -										<span class="look-state-face"><Avatar avatar={pictured(mood)} size={28} {seed} mood={once.has(mood) && !acting ? 'idle' : mood} quiet /></span>
-+										<span class="look-state-face"><Avatar avatar={pictured(mood)} size={28} {seed} mood={once.has(mood) && !acting && (shown === mood || over === mood) ? 'idle' : mood} still={shown !== mood && over !== mood} quiet /></span>
++										<span class="look-state-face">{#if (parts === 'states' ? 0 : among.length) + order.indexOf(mood) < drawn}<Avatar avatar={pictured(mood)} size={28} {seed} mood={once.has(mood) && !acting && (shown === mood || over === mood) ? 'idle' : mood} still={shown !== mood && over !== mood} quiet />{:else}<span style="display:block;width:28px;height:28px"></span>{/if}</span>
  										<span class="look-state-name">{moodNotes[mood].name}</span>
+ 									</Tooltip.Trigger>
+ 									<Portal>

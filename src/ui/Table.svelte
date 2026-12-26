@@ -25,6 +25,16 @@
 </section>
 
 <style>
+	/* Pequeño a la vista y cómodo para el dedo. */
+	.tool {
+		position: relative;
+
+		&::after {
+			position: absolute;
+			inset: -0.5rem;
+			content: '';
+		}
+	}
 	.all {
 		max-height: 13rem;
 		overflow-y: auto;

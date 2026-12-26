@@ -11,7 +11,7 @@ import { dueNow, nextOf } from './jobs.ts';
 import { among, compose, cut, given, heardFrom, offered, passed, plainly, transcribed, wantsScreen, type Mark as About } from './pact.ts';
 import { routineOn, starter } from './plan.ts';
 import { profiles } from './profiles.svelte.ts';
-import { dayTicks, markId, marked } from './progress.ts';
+import { dayTicks, lately, markId, marked } from './progress.ts';
 import { dayEnergy, energy, weightNow } from './sums.ts';
 import { blank, fresh, type Bot, type Craft, type Data, type Goal, type Group, type Habit, type Job, type Line, type Me, type Meal, type Member, type Proposal, type Room, type Routine, type Session, type Shows, type Step } from './types.ts';
 
@@ -21,6 +21,12 @@ import { blank, fresh, type Bot, type Craft, type Data, type Goal, type Group, t
 /** Esta pestaña, para lo que deje sin guardar. */
 const tab = crypto.randomUUID().slice(0, 8);
 export type Doing = { mood: Mood; words: string };
+
+/** Algo que se calcula cuando se pide, y no se repite mientras no cambie de lo que sale. */
+function lazy<T>(make: () => T): () => T {
+	const it = $derived.by(make);
+	return () => it;
+}
 
 class Fit {
 	data = $state<Data>(blank());
@@ -32,6 +38,13 @@ class Fit {
 	/** Qué día es: cambia solo a medianoche. */
 	today = $state(dayOf());
 
+	/** Cada parte del diario, escrita. Se escribe otra vez solo la que cambia: entero, con años anotados, se notaba en cada toque. */
+	#parts = new Map(['me', 'planned', ...Object.keys(blank())].map((key) => [key, lazy(() => JSON.stringify(this.data[key as keyof Data]))]));
+	/** El diario escrito: lo mismo que `JSON.stringify(this.data)`. */
+	get #text(): string {
+		const all = Object.keys(this.data).map((key) => [key, this.#parts.get(key)?.() ?? JSON.stringify(this.data[key as keyof Data])]);
+		return `{${all.filter(([, said]) => said !== undefined).map(([key, said]) => `${JSON.stringify(key)}:${said}`).join(',')}}`;
+	}
 	#saved = '';
 	#stamp?: string;
 	#timer?: ReturnType<typeof setTimeout>;
@@ -80,7 +93,7 @@ class Fit {
 	still = false;
 	/** Guarda en cuanto haya un respiro. */
 	save() {
-		const text = JSON.stringify(this.data);
+		const text = this.#text;
 		if (this.still || this.phase !== 'ready' || text === this.#saved) return;
 		clearTimeout(this.#timer);
 		this.#timer = setTimeout(() => void this.flush(), 1200);
@@ -97,9 +110,9 @@ class Fit {
 	}
 	async #flush() {
 		if (this.still || this.phase !== 'ready') return;
-		if (JSON.stringify(this.data) === this.#saved) return void (this.unsaved = undefined);
+		if (this.#text === this.#saved) return void (this.unsaved = undefined);
 		if (!(await this.sync())) return this.#later('away');
-		const text = JSON.stringify(this.data);
+		const text = this.#text;
 		const did = await kept.write(text);
 		if ('refused' in did) return this.#later(did.refused);
 		this.#saved = text;
@@ -128,15 +141,15 @@ class Fit {
 	}
 	/** Deja a mano en este equipo lo que falte por guardar. Si no falta nada, o se pudo. */
 	#leave(): boolean {
-		const ours = JSON.stringify(this.data);
+		const ours = this.#text;
 		if (this.phase !== 'ready' || ours === this.#saved || !this.#saved) return true;
 		return leave(localStorage, places.key, tab, { base: this.#saved, ours });
 	}
 	/** Al irse de la página: lo que falte por guardar se deja a mano para la próxima vez. */
 	leaving = () => {
-		if (this.phase !== 'ready' || JSON.stringify(this.data) === this.#saved) return;
+		if (this.phase !== 'ready' || this.#text === this.#saved) return;
 		this.#leave();
-		if (!this.still) void this.flush().then(() => JSON.stringify(this.data) === this.#saved && forget(localStorage, places.key, tab));
+		if (!this.still) void this.flush().then(() => this.#text === this.#saved && forget(localStorage, places.key, tab));
 	};
 	/**
 	 * Antes de pasar a otro diario: lo guarda todo en este y ya no toca nada más. Si botzcore no contesta, queda a mano en este equipo para
@@ -144,7 +157,7 @@ class Fit {
 	 */
 	async settle(): Promise<boolean> {
 		const until = Date.now() + 6000;
-		while (this.phase === 'ready' && JSON.stringify(this.data) !== this.#saved && Date.now() < until) {
+		while (this.phase === 'ready' && this.#text !== this.#saved && Date.now() < until) {
 			await Promise.race([this.flush(), new Promise((done) => setTimeout(done, until - Date.now()))]);
 			if (this.unsaved) break;
 		}
@@ -203,10 +216,12 @@ class Fit {
 
 	// El día.
 	readonly routine = $derived(routineOn(this.data.routines, this.today));
-	readonly trained = $derived(this.data.sessions.filter((one) => dayOf(one.at) === this.today).at(-1));
-	readonly ticks = $derived(dayTicks(this.data, this.today));
+	/** Lo de los últimos dos meses. */
+	readonly near = $derived(lately(this.data, this.today));
+	readonly trained = $derived(this.near.sessions.filter((one) => dayOf(one.at) === this.today).at(-1));
+	readonly ticks = $derived(dayTicks(this.near, this.today));
 	readonly part = $derived(this.ticks.length ? this.ticks.filter((one) => one.done).length / this.ticks.length : 0);
-	markOf = (habit: string, day = this.today) => marked(this.data.marks, day, habit);
+	markOf = (habit: string, day = this.today) => marked(day >= this.near.from ? this.near.marks : this.data.marks, day, habit);
 	mark(habit: string, n: number, day = this.today) {
 		const id = markId(day, habit);
 		const had = this.data.marks.find((one) => one.id === id);

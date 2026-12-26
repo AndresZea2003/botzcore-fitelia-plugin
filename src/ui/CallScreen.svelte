@@ -322,7 +322,7 @@
 		display: flex;
 		align-items: flex-start;
 		justify-content: center;
-		gap: clamp(1rem, 6vw, 2.25rem);
+		gap: clamp(0.25rem, calc((100vw - 20rem) / 3), 2.25rem);
 		min-height: 6rem;
 	}
 	.key {

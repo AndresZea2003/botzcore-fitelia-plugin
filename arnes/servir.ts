@@ -3,6 +3,7 @@ import { join } from 'node:path';
 // El arnés: una página que hace de botzcore lo justo para ver Fitelia, con un motor de mentira. Solo para probar: nada de esto va en el plugin.
 //   http://localhost:5195/plugin/fitelia               vacía, como la primera vez
 //   …?datos=ejemplo                                    con semanas de datos inventados (se escriben encima de lo que hubiera)
+//   …?datos=mucho                                      con dos años de datos inventados, para ver si algo se pone lento
 //   …?motor=fuera | callado | lento                    botzcore no contesta, los bots no responden, o tarda en aparecer
 //   …?motor=otra | sola | instalando | ocupado         los bots contestan en otra máquina, en otra apagada, o su navegador no se puede encender aún
 //   …?tema=claro | oscuro                              …?tematica=botzcore | sol                  …?limpio

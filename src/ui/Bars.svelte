@@ -15,7 +15,7 @@
 	<div class="plot" role="group" aria-label={label} onpointerleave={() => (chosen = undefined)}>
 		{#if goal}<span class="goal" style:bottom="{(goal / top) * 100}%"><em>{said(goal)} {unit}</em></span>{/if}
 		{#each bars as one, index (one.key)}
-			<button type="button" class={{ chosen: index === at }} aria-label="{one.tip}: {said(one.value)} {unit}" onpointerenter={() => (chosen = index)} onfocus={() => (chosen = index)} onclick={() => (chosen = index)}><i style:height="{(one.value / top) * 100}%"></i></button>
+			<button type="button" class={{ chosen: index === at }} aria-label="{one.tip}: {said(one.value)} {one.value === 1 && unit === 'entrenos' ? 'entreno' : unit}" onpointerenter={() => (chosen = index)} onfocus={() => (chosen = index)} onclick={() => (chosen = index)}><i style:height="{(one.value / top) * 100}%"></i></button>
 		{/each}
 	</div>
 	<div class="names" aria-hidden="true">{#each bars as one, index (one.key)}<span>{(last - index) % every ? '' : one.label}</span>{/each}</div>

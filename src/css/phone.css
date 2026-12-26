@@ -472,3 +472,26 @@
 		display: none;
 	}
 }
+
+/* Los gestos del bot, con su nombre entero. */
+@media (width < 48rem) {
+	:host .settings .look-state-name {
+		font-size: 0.75rem;
+		letter-spacing: -0.02em;
+	}
+}
+
+/* Los teléfonos más estrechos: en la cabecera del chat cabe el nombre de quien se habla. */
+@media (width < 23rem) {
+	main .talking > header {
+		gap: 0.375rem;
+		padding-inline: 0.5rem;
+
+		.person {
+			padding-right: 0.75rem;
+		}
+		.tools .tool {
+			width: 2.375rem;
+		}
+	}
+}

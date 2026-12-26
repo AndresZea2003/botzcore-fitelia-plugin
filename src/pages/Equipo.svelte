@@ -20,6 +20,7 @@
 	import { lineOf, titleOf } from '../ui/rooms';
 	import { shell } from '../ui/shell.svelte';
 	import { slide } from '../ui/slide';
+	import Solo from '../ui/Solo.svelte';
 	import Soon from '../ui/Soon.svelte';
 
 	// El equipo: los chats con cada bot y con los grupos, las llamadas y lo que los bots hacen solos. Al lado del chat se puede ver la
@@ -51,7 +52,7 @@
 	<div class="sheet window">
 		<div class={['list', { folded: seen && beside, away: tight && !!open }]} inert={!!seen || (phone && !!open)}>
 			<header class="head team"><h1 class="page-title">Equipo</h1></header>
-			{#if fit.bots.length}<div class="views"><Segments bind:value={view} options={[{ value: 'chats', label: 'Chats' }, { value: 'llamadas', label: 'Llamadas' }, { value: 'tareas', label: 'Tareas' }]} label="Qué se ve" /></div>{/if}
+			{#if fit.bots.length}<div class="views"><Solo><Segments bind:value={view} options={[{ value: 'chats', label: 'Chats' }, { value: 'llamadas', label: 'Llamadas' }, { value: 'tareas', label: 'Tareas' }]} label="Qué se ve" /></Solo></div>{/if}
 			{#if view === 'tareas' && fit.bots.length}<div class="tasks"><Jobs /></div>
 			{:else if view === 'llamadas' && fit.bots.length}
 				<ul>
@@ -82,7 +83,7 @@
 			{/if}
 		</div>
 		{#if open}
-			<div class={['open', { narrow: seen && beside, alone: tight }]} inert={!!seen && !beside} transition:slide={phone}><Soon wait={phone}>{#key open.id}<RoomView room={shown ?? open} watching={!!seen} />{/key}</Soon></div>
+			<div class={['open', { narrow: seen && beside, alone: tight }]} inert={!!seen && !beside} transition:slide={phone}><Soon wait>{#key open.id}<RoomView room={shown ?? open} watching={!!seen} />{/key}</Soon></div>
 			{#if seen}
 				<div class={['seen', { over: !beside }]} transition:expand><div class="whole">
 					<header>

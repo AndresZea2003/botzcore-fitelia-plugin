@@ -1,4 +1,4 @@
-import { dayOf, monday, shift, weekday } from './days.ts';
+import { dayOf, monday, shift, spanOf, weekday } from './days.ts';
 import { restOf } from './foods.ts';
 import type { Data, Habit, Mark, Meal, Part, Session, Weigh } from './types.ts';
 
@@ -13,7 +13,9 @@ export type Week = { from: string; many: number; minutes: number };
 export function weeks(sessions: Session[], many = 8, today = dayOf()): Week[] {
 	const now = monday(today);
 	const out = Array.from({ length: many }, (_, at): Week => ({ from: shift(now, -7 * (many - 1 - at)), many: 0, minutes: 0 }));
+	const [first] = spanOf(out[0].from);
 	for (const one of sessions) {
+		if (one.at < first) continue;
 		const week = out.find((it) => it.from === monday(dayOf(one.at)));
 		if (week) [week.many, week.minutes] = [week.many + 1, week.minutes + one.long];
 	}
@@ -49,7 +51,10 @@ export function smooth(weights: Weigh[]): Point[] {
 	});
 }
 
-export const mealsOn = (meals: Meal[], day: string): Meal[] => meals.filter((one) => dayOf(one.at) === day).sort((a, b) => a.at - b.at);
+export function mealsOn(meals: Meal[], day: string): Meal[] {
+	const [from, to] = spanOf(day);
+	return meals.filter(({ at }) => at >= from && at < to).sort((a, b) => a.at - b.at);
+}
 export type Eaten = { day: string; kcal: number; protein: number; carbs: number; fat: number; /** Comidas sin calorías anotadas: la suma se queda corta. */ blind: number; many: number };
 /** Lo comido un día: la suma de lo que tiene calorías, y cuántas comidas no las tienen. */
 export function eatenOn(meals: Meal[], day: string): Eaten {
@@ -78,10 +83,22 @@ export function usual(meals: Meal[], kind?: Meal['kind'], many = 6): Meal[] {
 	return [...seen.values()].sort((a, b) => b.n - a.n || b.meal.at - a.meal.at).slice(0, many).map((one) => one.meal);
 }
 
+/**
+ * Lo de los últimos dos meses, que es lo que enseña casi todo. Se aparta una vez, y así con años anotados no hay que recorrerlo entero
+ * por cada cifra de cada día.
+ */
+export function lately(data: Data, today = dayOf()): { from: string } & Pick<Data, 'routines' | 'habits' | 'sessions' | 'meals' | 'marks'> {
+	const from = shift(monday(today), -63);
+	const [first] = spanOf(from);
+	const { routines, habits } = data;
+	return { from, routines, habits, sessions: data.sessions.filter(({ at }) => at >= first), meals: data.meals.filter(({ at }) => at >= first), marks: data.marks.filter(({ id }) => id >= from) };
+}
+
 export type Tick = { id: string; done: boolean };
 /** Lo que tiene un día, y cuánto está hecho: entrenar si toca, las tres comidas y los hábitos. */
 export function dayTicks(data: Pick<Data, 'routines' | 'sessions' | 'meals' | 'habits' | 'marks'>, day: string): Tick[] {
-	const trained = data.sessions.some((one) => dayOf(one.at) === day);
+	const [from, to] = spanOf(day);
+	const trained = data.sessions.some(({ at }) => at >= from && at < to);
 	const out: Tick[] = [];
 	if (trained || data.routines.some((one) => one.days.includes(weekday(day)))) out.push({ id: 'entreno', done: trained });
 	const eaten = new Set(mealsOn(data.meals, day).map((one) => one.kind));
@@ -93,7 +110,8 @@ export function dayTicks(data: Pick<Data, 'routines' | 'sessions' | 'meals' | 'h
 export function active(data: Pick<Data, 'sessions' | 'meals' | 'marks'>, today = dayOf()): number {
 	const from = shift(today, -29);
 	const days = new Set<string>();
-	for (const one of [...data.sessions, ...data.meals]) days.add(dayOf(one.at));
+	const [first] = spanOf(from);
+	for (const { at } of [...data.sessions, ...data.meals]) if (at >= first) days.add(dayOf(at));
 	for (const one of data.marks) if (one.n > 0) days.add(one.id.slice(0, 10));
 	return [...days].filter((one) => one >= from && one <= today).length;
 }

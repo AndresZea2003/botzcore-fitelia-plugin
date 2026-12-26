@@ -66,5 +66,9 @@ bun run check                    # tipos, pruebas, compilación y plugin.json
 bun run pack                     # lo que se publica, en dist/
 ```
 
+botzcore manda `ui.js` entero cada vez que se abre, así que va comprimido dentro de sí mismo (`scripts/ligero.ts`): 1,3 MB en vez de 3,6. Con
+`SUELTO=1 bun run build` sale sin comprimir, para depurar. Con `?datos=mucho` el arnés pone dos años de datos: es donde se nota si algo recorre
+el historial entero (`lately` en `src/fit/progress.ts` aparta los últimos dos meses).
+
 El nombre que se lee está solo en `plugin.json` (`name`). El `id` da la dirección y es por lo que botzcore guarda los datos: cambiarlo
 después de publicar es empezar de cero.

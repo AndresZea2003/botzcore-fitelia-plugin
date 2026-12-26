@@ -16,11 +16,11 @@
 	const asked = $derived(page.url.searchParams.get('rutina'));
 	const open = $derived(fit.routineOf(asked));
 	function about(day: string) {
-		const done = fit.data.sessions.find((one) => dayOf(one.at) === day);
+		const done = (day >= fit.near.from ? fit.near : fit.data).sessions.find((one) => dayOf(one.at) === day);
 		const routine = day >= fit.today ? fit.data.routines.find((one) => one.days.includes(weekday(day))) : undefined;
 		return { part: done ? 1 : 0, plan: !done && !!routine, words: done ? 'entrenaste' : (routine?.name ?? 'libre') };
 	}
-	const did = $derived(weeks(fit.data.sessions, 1, fit.today)[0]);
+	const did = $derived(weeks(fit.near.sessions, 1, fit.today)[0]);
 	/** La que toca antes, primero. */
 	const turn = (one: Routine) => Math.min(...one.days.map((day) => (day - weekday(fit.today) + 7) % 7), 8);
 	const routines = $derived([...fit.data.routines].sort((a, b) => turn(a) - turn(b)));

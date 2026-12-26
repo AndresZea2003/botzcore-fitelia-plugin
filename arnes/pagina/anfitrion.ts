@@ -78,6 +78,7 @@ const kit: Kit = {
 	changed: () => undefined
 };
 if (asked.get('datos') === 'ejemplo') await ejemplo(await inside());
+if (asked.get('datos') === 'mucho') await ejemplo(await inside(), 730);
 // Como botzcore cuando se sale de un plugin y se vuelve, sin recargar.
 Object.assign(globalThis, { quitar: () => (undo?.(), (undo = undefined), box.replaceChildren()), poner: show });
 for (const name of ['datos', 'entornos', 'motor', 'tema', 'tematica', 'limpio']) asked.delete(name);

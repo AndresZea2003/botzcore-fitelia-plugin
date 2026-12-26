@@ -17,12 +17,13 @@
 	import license from '../art/LICENCIA.md?raw';
 	import About from '../ui/About.svelte';
 	import { aimArt } from '../ui/pictures';
+	import Solo from '../ui/Solo.svelte';
 	import { looks, wearing } from '../ui/looks.svelte';
 	import PlaceMenu from '../ui/PlaceMenu.svelte';
 
 	const me = $derived(fit.me!);
 	let credits = $state(false);
-	const lively = $derived(active(fit.data, fit.today));
+	const lively = $derived(active(fit.near, fit.today));
 	onMount(() => void mine.load());
 	type Mode = 'system' | 'light' | 'dark';
 	let mode = $state<Mode>(theme.chosen() ?? 'system');
@@ -74,12 +75,12 @@
 		<div class="stack">
 			<section class="sheet box"><h2 class="part-title title">Calorías y peso</h2><About bind:me={() => me, (to) => (fit.data.me = to)} bind:shows={fit.data.shows} bind:kg={() => fit.kg, (to) => (to ? fit.weigh(to) : undefined)} /></section>
 			<section class="sheet box form">
-				<fieldset><legend class="part-title title">Aspecto</legend>
+				<Solo><fieldset><legend class="part-title title">Aspecto</legend>
 					<div class="looks">{#each looks as one (one.value)}{@const { page, sun, line, card, accent } = one.shown}
 						<label><input type="radio" name="tematica" checked={wearing.worn === one.value} onchange={() => (wearing.worn = one.value)} /><span class="shown" aria-hidden="true" style:--p={page} style:--c={sun} style:--l={line} style:--k={card} style:--a={accent}><i class="sun"><svg viewBox="0 0 60 34"><path d="M6 30A24 24 0 0 1 54 30" /><circle cx="30" cy="6" r="4.5" /></svg></i><i></i><i class="button"></i></span><span class="name">{one.label}{#if wearing.worn === one.value}<Check size={15} strokeWidth={2.5} />{/if}</span></label>
 					{/each}</div>
 				</fieldset>
-				<Segments bind:value={() => mode, (to) => ((mode = to), theme.wear(to === 'system' ? undefined : to))} options={modes} label="Claro u oscuro" />
+				<Segments bind:value={() => mode, (to) => ((mode = to), theme.wear(to === 'system' ? undefined : to))} options={modes} label="Claro u oscuro" /></Solo>
 				<div class="line"><Switch bind:checked={wearing.drawn}>Dibujitos en los chats</Switch></div>
 				<div class="line"><Switch bind:checked={wearing.clear}>Barra de cristal en el teléfono</Switch></div>
 			</section>

@@ -10,6 +10,11 @@ export const noon = (day: string): number => {
 	const [y, m, d] = day.split('-').map(Number);
 	return new Date(y, m - 1, d, 12).getTime();
 };
+/** De cuándo a cuándo va un día, sin llegar al siguiente. */
+export const spanOf = (day: string): [number, number] => {
+	const [y, m, d] = day.split('-').map(Number);
+	return [new Date(y, m - 1, d).getTime(), new Date(y, m - 1, d + 1).getTime()];
+};
 export const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayOf(noon(value)) === value;
 export const shift = (day: string, many: number): string => {
 	const at = new Date(noon(day));
@@ -41,7 +46,8 @@ export function daySaid(day: string, today = dayOf()): string {
 }
 export const dateLong = (day: string) => upper(long.format(noon(day)));
 export const dateShort = (day: string) => short.format(noon(day)).replace('.', '');
-export const hour = (at: number) => new Date(at).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+const time = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit' });
+export const hour = (at: number) => time.format(at);
 
 const number = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
 export const said = (n: number) => number.format(n);

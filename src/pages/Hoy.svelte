@@ -25,10 +25,10 @@
 	const done = $derived(fit.ticks.filter((one) => one.done).length);
 	const coach = $derived(fit.coach('entreno') ?? fit.bots.find((one) => one.here));
 	const doing = $derived(coach && fit.doingOf(coach.id));
-	const week = $derived(weeks(fit.data.sessions, 1, fit.today)[0].many);
-	const eaten = $derived(eatenOn(fit.data.meals, fit.today));
+	const week = $derived(weeks(fit.near.sessions, 1, fit.today)[0].many);
+	const eaten = $derived(eatenOn(fit.near.meals, fit.today));
 	const counts = $derived(fit.data.shows.food && canCount(fit.me));
-	const meals = $derived(mealsOn(fit.data.meals, fit.today));
+	const meals = $derived(mealsOn(fit.near.meals, fit.today));
 	const today = $derived(fit.data.habits.filter((one) => due(one, fit.today)));
 	const pair = $derived(today.filter((one) => one.id === 'agua' || one.id === 'sueno'));
 	const others = $derived(today.filter((one) => !pair.includes(one)));
@@ -37,7 +37,7 @@
 	/** Cuánto se hizo de un día. Lo que falta no se señala. */
 	function about(day: string) {
 		if (day > fit.today) return {};
-		const all = dayTicks(fit.data, day);
+		const all = dayTicks(fit.near, day);
 		const did = all.filter((one) => one.done).length;
 		return { part: all.length ? did / all.length : 0, words: `${did} de ${all.length}` };
 	}
@@ -98,7 +98,7 @@
 							{@const kcal = all.reduce((sum, one) => sum + (one.kcal ?? 0), 0)}
 							<li><button type="button" class="press" onclick={() => (shell.meal = all.length === 1 && kind.value !== 'algo' ? { id: all[0].id } : { kind: kind.value })}>
 								<Dish items={all.flatMap((one) => one.items ?? [])} kind={kind.value} empty={!all.length} />
-								<span class="fill"><strong>{kind.label}</strong>{#if all.length}<span class="quiet cut">{all.map((one) => one.text).join(', ')}</span>{/if}</span>
+								<span class="fill"><strong>{kind.label}</strong>{#if all.length}<span class="quiet what">{all.map((one) => one.text).join(', ')}</span>{/if}</span>
 								{#if !all.length}<span class="plus"><Plus size={20} strokeWidth={2.5} /></span>{:else if counts && kcal}<span class="kcal figures"><b>{said(kcal)}</b> kcal</span>{:else}<span class="ok"><Check size={18} strokeWidth={3} /></span>{/if}
 							</button></li>
 						{/each}
@@ -110,7 +110,7 @@
 						<ul class="rows">
 							{#each others as one (one.id)}
 								{@const n = fit.markOf(one.id)}
-								<li class="habit"><button type="button" class="row" onclick={() => (shell.habit = { id: one.id })}><img src={habitArt(one.name)} alt="" /><strong class="fill cut">{one.name}</strong></button><button type="button" class={['tick', { done: n >= one.goal }]} aria-pressed={n >= one.goal} aria-label="{one.name}{one.goal > 1 ? `, ${n} de ${one.goal}` : ''}" onclick={() => tap(one)}>{#if n >= one.goal}<Check size={20} strokeWidth={3} />{:else if one.goal > 1}<b class="figures">{n}/{one.goal}</b>{/if}</button></li>
+								<li class="habit"><button type="button" class="row" onclick={() => (shell.habit = { id: one.id })}><img src={habitArt(one.name)} alt="" /><strong class="fill what">{one.name}</strong></button><button type="button" class={['tick', { done: n >= one.goal }]} aria-pressed={n >= one.goal} aria-label="{one.name}{one.goal > 1 ? `, ${n} de ${one.goal}` : ''}" onclick={() => tap(one)}>{#if n >= one.goal}<Check size={20} strokeWidth={3} />{:else if one.goal > 1}<b class="figures">{n}/{one.goal}</b>{/if}</button></li>
 							{/each}
 						</ul>
 					{:else}<button type="button" class="pick add-first" onclick={() => (shell.habit = {})}>Añadir el primero</button>{/if}
@@ -250,6 +250,16 @@
 				line-height: 1.375rem;
 			}
 		}
+	}
+	/* Lo comido y los hábitos, en dos renglones si hace falta: en uno se perdía la mitad. */
+	.what {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		line-height: 1.25rem;
+		text-wrap: pretty;
 	}
 	.kcal {
 		flex: none;

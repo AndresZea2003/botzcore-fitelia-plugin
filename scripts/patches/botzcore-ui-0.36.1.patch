@@ -341,3 +341,41 @@ diff --git a/side/ContextRing.svelte b/side/ContextRing.svelte
 +// Multiply the token count first so exact integer percentages stay exact.
 +const figure = $derived(used === undefined || !window ? '' : String(Math.min(100, Math.max(0, Math.ceil(used * 100 / window)))));
  // The circle the share is drawn along, from the top and clockwise.
+diff --git a/avatar/life.js b/avatar/life.js
+--- a/avatar/life.js
++++ b/avatar/life.js
+@@ -1243,1 +1244,6 @@
+-            gsap.killTweensOf([...touched, ...around, ...groups]);
++            // Each whole, and not by what it moves: one that had not begun yet would stay in gsap's own line for good, with the page it was in.
++            for (const animation of gsap.getTweensOf([...touched, ...around, ...groups]))
++                animation.kill();
++            // Gone from the page already, there is nothing to put back: gsap would put it in again to measure it, piece by piece.
++            if (!root.isConnected)
++                return;
+diff --git a/avatar-editor/LookEditor.svelte b/avatar-editor/LookEditor.svelte
+--- a/avatar-editor/LookEditor.svelte
++++ b/avatar-editor/LookEditor.svelte
+@@ -29,3 +29,6 @@
+ const order = occasions.flatMap(({ moods }) => moods);
+-let turned = $state(order.map(() => look.alive));
++// The one under the pointer. Only that one and the one on show move: all of them at once held the page to a crawl.
++let over = $state();
++// As it opens, too: a dot each, and the characters come one by one.
++let turned = $state(order.map(() => false));
+ $effect(() => {
+@@ -46,3 +49,3 @@
+     const wait = () => {
+-        waiting = idle ? requestIdleCallback(turn, { timeout: 400 }) : requestAnimationFrame(turn);
++        waiting = idle ? requestIdleCallback(turn, { timeout: 50 }) : requestAnimationFrame(turn);
+     };
+@@ -130,3 +133,4 @@
+ 							{@const hushed = isVoiced(mood) && (!look.heard || look.hushed.includes(mood))}
+-							<div class="look-state" class:on={shown === mood} class:gone={lost(mood)} inert={lost(mood)}>
++							<!-- svelte-ignore a11y_no_static_element_interactions -->
++							<div class="look-state" class:on={shown === mood} class:gone={lost(mood)} inert={lost(mood)} onpointerenter={() => (over = mood)} onpointerleave={() => (over = undefined)}>
+ 								<Tooltip.Root openDelay={400} closeDelay={0} closeOnPointerDown={false} positioning={{ placement: 'top', gutter: 6 }} lazyMount unmountOnExit>
+@@ -134,3 +138,3 @@
+ 										<!-- The bot itself in it, over and over and in silence. -->
+-										<span class="look-state-face"><Avatar avatar={pictured(mood)} size={28} {seed} mood={once.has(mood) && !acting ? 'idle' : mood} quiet /></span>
++										<span class="look-state-face"><Avatar avatar={pictured(mood)} size={28} {seed} mood={once.has(mood) && !acting && (shown === mood || over === mood) ? 'idle' : mood} still={shown !== mood && over !== mood} quiet /></span>
+ 										<span class="look-state-name">{moodNotes[mood].name}</span>

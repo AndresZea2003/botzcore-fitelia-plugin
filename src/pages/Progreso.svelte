@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Select } from '@botzcore/ui';
+	import Dumbbell from '@lucide/svelte/icons/dumbbell';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import { dateShort, dayOf, many, said, shift } from '../fit/days';
@@ -7,16 +8,17 @@
 	import { moveName } from '../fit/moves';
 	import { best, due, eatenDays, marked, practised, smooth, weeks } from '../fit/progress';
 	import { canCount } from '../fit/sums';
+	import { goto } from '../shell/route.svelte';
 	import Bars from '../ui/Bars.svelte';
 	import Curve from '../ui/Curve.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import Table from '../ui/Table.svelte';
 	import Tick from '../ui/Tick.svelte';
 
-	const all = $derived(weeks(fit.data.sessions, 8, fit.today));
+	const all = $derived(weeks(fit.near.sessions, 8, fit.today));
 	const week = $derived(all.at(-1)!);
 	const counts = $derived(fit.data.shows.food && canCount(fit.me));
-	const food = $derived(eatenDays(fit.data.meals, 14, fit.today));
+	const food = $derived(eatenDays(fit.near.meals, 14, fit.today));
 	const eats = $derived(food.filter((one) => one.kcal));
 	const moves = $derived(practised(fit.data.sessions));
 	let asked = $state('');
@@ -25,7 +27,7 @@
 	const weighs = $derived(fit.data.shows.weight && canCount(fit.me));
 	const weights = $derived([...fit.data.weights].sort((a, b) => (a.id < b.id ? -1 : 1)).slice(-120));
 	const days = $derived(Array.from({ length: 28 }, (_, at) => shift(fit.today, at - 27)));
-	const habits = $derived(fit.data.habits.map((habit) => ({ habit, days: days.map((day) => ({ day, on: due(habit, day), n: marked(fit.data.marks, day, habit.id) })) })));
+	const habits = $derived(fit.data.habits.map((habit) => ({ habit, days: days.map((day) => ({ day, on: due(habit, day), n: marked(fit.near.marks, day, habit.id) })) })));
 	// La que se logra se queda unos segundos, por si fue sin querer, y pasa a las logradas.
 	let leaving = $state<string[]>([]);
 	const goals = $derived(fit.data.goals.filter((one) => !one.done || leaving.includes(one.id)));
@@ -43,7 +45,8 @@
 	<p class="say">{#if week.many}Esta semana: <strong>{many(week.many, 'entreno', 'entrenos')}</strong> y <strong>{many(week.minutes, 'minuto', 'minutos')}</strong>.{:else if fit.data.sessions.length}Llevas <strong>{many(fit.data.sessions.length, 'entreno', 'entrenos')}</strong> en total.{:else}Aquí verás cómo avanzas cuando empieces a anotar.{/if}</p>
 	<div class="pair">
 		<Table title="Entrenos por semana" heads={['Semana del', 'Entrenos']} rows={all.toReversed().map((one) => [dateShort(one.from), String(one.many)])}>
-			<Bars label="Entrenos por semana" unit={fit.me?.days.length === 1 ? 'entreno' : 'entrenos'} goal={fit.me?.days.length || undefined} every={2} bars={all.map((one, at) => ({ key: one.from, label: at === 7 ? 'Esta' : dateShort(one.from), value: one.many, tip: at === 7 ? 'esta semana' : `la semana del ${dateShort(one.from)}` }))} />
+			{#if fit.data.sessions.length}<Bars label="Entrenos por semana" unit={fit.me?.days.length === 1 ? 'entreno' : 'entrenos'} goal={fit.me?.days.length || undefined} every={2} bars={all.map((one, at) => ({ key: one.from, label: at === 7 ? 'Esta' : dateShort(one.from), value: one.many, tip: at === 7 ? 'esta semana' : `la semana del ${dateShort(one.from)}` }))} />
+			{:else}<div class="empty"><p class="quiet">Haz un entreno y verás aquí tus semanas</p><Button look="bordered" icon={Dumbbell} label="Ver mis rutinas" onclick={() => void goto('/entreno')} /></div>{/if}
 		</Table>
 		{#if counts}
 			<Table title="Calorías por día" heads={['Día', 'kcal']} rows={food.toReversed().map((one) => [dateShort(one.day), one.many ? `${said(one.kcal)}${one.blind ? ' (incompleto)' : ''}` : 'Sin anotar'])}>

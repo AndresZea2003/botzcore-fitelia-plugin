@@ -126,4 +126,17 @@
 			font-size: 0.8125rem;
 		}
 	}
+	/* En un teléfono estrecho, dos juntos: la cifra entera importa más que el tamaño del botón. */
+	@media (width < 23rem) {
+		.large {
+			grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+
+			& button {
+				width: 2.5rem;
+			}
+			& input {
+				font-size: 1.375rem;
+			}
+		}
+	}
 </style>

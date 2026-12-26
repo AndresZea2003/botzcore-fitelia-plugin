@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
-	import { daySaid, isDay, said } from '../fit/days';
+	import { daySaid, isDay, monday, said } from '../fit/days';
 	import { fit } from '../fit/fit.svelte';
 	import { foodOf, unitFor } from '../fit/foods';
 	import { eatenOn, mealsOn, platesOf } from '../fit/progress';
@@ -16,14 +16,15 @@
 
 	const asked = $derived(page.url.searchParams.get('dia'));
 	const day = $derived(isDay(asked) && asked <= fit.today ? asked : fit.today);
-	const meals = $derived(mealsOn(fit.data.meals, day));
-	const eaten = $derived(eatenOn(fit.data.meals, day));
+	const pool = $derived(monday(day) >= fit.near.from ? fit.near.meals : fit.data.meals);
+	const meals = $derived(mealsOn(pool, day));
+	const eaten = $derived(eatenOn(pool, day));
 	const counts = $derived(fit.data.shows.food && canCount(fit.me));
 	const plate = $derived(platesOf(meals));
 	const chef = $derived(fit.coach('comida'));
 	const to = (other: string) => goto(other === fit.today ? '/comidas' : `/comidas?dia=${other}`);
 	function about(one: string) {
-		const all = eatenOn(fit.data.meals, one);
+		const all = eatenOn(pool, one);
 		return { part: counts && fit.goal ? all.kcal / fit.goal.kcal : Math.min(1, all.many / 3), words: `${all.many} ${all.many === 1 ? 'comida' : 'comidas'}` };
 	}
 </script>

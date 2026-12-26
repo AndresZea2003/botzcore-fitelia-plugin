@@ -21,6 +21,7 @@
 	import Jobs from './Jobs.svelte';
 	import Rules from './Rules.svelte';
 	import { shell } from './shell.svelte';
+	import Solo from './Solo.svelte';
 	import VoicePick from './VoicePick.svelte';
 	import { untrack } from 'svelte';
 
@@ -105,9 +106,9 @@
 						</div>
 					</div>
 				</Tabs.Content>
-				<Tabs.Content value="aspecto" class="settings-pane">{#if look}<AvatarEditor {look} seed={seedOf(one.id)} onchange={(to) => draw(one.id, to)} />{/if}</Tabs.Content>
+				<Tabs.Content value="aspecto" class="settings-pane">{#if look}<Solo><AvatarEditor {look} seed={seedOf(one.id)} onchange={(to) => draw(one.id, to)} /></Solo>{/if}</Tabs.Content>
 				<Tabs.Content value="reglas" class="settings-pane">
-					<p class="settings-description">Lo que {one.name} recuerda siempre, en todo botzcore.</p>
+					<p class="settings-description ahead">Lo que {one.name} recuerda siempre, en todo botzcore.</p>
 					<Rules rules={one.rules} onkeep={(rules) => soon(() => heart.rule(one.id, rules.join('\n')))} />
 				</Tabs.Content>
 				<Tabs.Content value="tareas" class="settings-pane"><Jobs bot={one.id} /></Tabs.Content>
@@ -121,6 +122,9 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 1.25rem;
+	}
+	.ahead {
+		margin-bottom: 0.875rem;
 	}
 	.leave {
 		padding-top: 1.25rem;

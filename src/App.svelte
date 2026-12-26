@@ -59,17 +59,23 @@
 		if (places.gone) untrack(() => move.follow());
 	});
 	onMount(() => {
-		void places.begin().then(() => (sure = true));
-		void heart.start();
 		const begun = Date.now();
-		const timer = setInterval(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		// Al principio se mira muy seguido, que es lo que se espera al abrir; si tarda, con calma.
+		const look = () => {
+			clearTimeout(timer);
 			since = Date.now() - begun;
-			if (!sure) return;
-			if (fit.phase === 'ready' || fit.phase === 'broken') return clearInterval(timer);
-			if (kept.near) void fit.load();
-			else if (since > 9000) fit.phase = 'away';
-		}, 400);
-		return () => clearInterval(timer);
+			if (sure) {
+				if (fit.phase === 'ready' || fit.phase === 'broken') return;
+				if (kept.near) void fit.load();
+				else if (since > 9000) fit.phase = 'away';
+			}
+			timer = setTimeout(look, since < 2500 ? 50 : 400);
+		};
+		void places.begin().then(() => ((sure = true), timer && look()));
+		void heart.start();
+		look();
+		return () => (clearTimeout(timer), (timer = undefined));
 	});
 	// Si se acaba de poner una versión nueva, se dice; y de vez en cuando se mira si hay otra, con lo que botzcore ya sabe.
 	let renewed = $state<string>();
@@ -129,7 +135,7 @@
 					botzcore lo tiene, pero le falta una parte. Prueba otra vez antes de empezar de cero.
 					{#snippet actions()}<Button look="primary" label="Volver a probar" onclick={again} /><ConfirmButton label="Empezar de cero" asked="¿Perder lo guardado?" tone="danger" onconfirm={() => fit.renew()} />{/snippet}
 				</Blank>
-			{:else if fit.phase === 'away'}
+			{:else if fit.phase === 'away' && since > 1200}
 				<Blank title="botzcore no contesta">
 					{given.name} guarda lo tuyo en la máquina que tiene tus datos. Enciéndela y aparecerá solo.
 					{#snippet actions()}<Button look="primary" label="Volver a probar" onclick={again} />{/snippet}

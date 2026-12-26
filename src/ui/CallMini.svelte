@@ -9,6 +9,7 @@
 	import { slide } from 'svelte/transition';
 	import { fit } from '../fit/fit.svelte';
 	import { clock } from '../fit/days';
+	import type { Bot } from '../fit/types';
 	import { call } from './call.svelte';
 	import Clock from './Clock.svelte';
 	import { titleOf } from './rooms';
@@ -18,10 +19,15 @@
 
 	// La llamada, pequeña, mientras se hace otra cosa: quién es, si habla y lo que dice. Se toca para volver a ella, y se
 	// arrastra o se lanza hacia el borde donde menos estorbe, que allí se queda.
-	const room = $derived(fit.room(call.room ?? call.ended?.room));
+	const on = $derived(fit.room(call.room ?? call.ended?.room));
+	// Al irse se sigue viendo lo que era, hasta que se va del todo.
+	let [wasRoom, wasEnded]: [typeof on, typeof call.ended] = [undefined, undefined];
+	const room = $derived((wasRoom = on ?? wasRoom));
+	const ended = $derived((wasEnded = call.ended ?? wasEnded));
 	const bots = $derived((room?.bots ?? []).flatMap((id) => fit.bot(id) ?? []));
 	/** A quién se le ve la cara: al que habla; si no, al primero, y cuántos más hay. */
-	const face = $derived(bots.find((one) => one.id === call.speaking) ?? bots[0]);
+	let wasFace: Bot | undefined;
+	const face = $derived((wasFace = bots.find((one) => one.id === call.speaking) ?? bots[0] ?? wasFace));
 	const live = $derived(!!call.room && call.phase === 'live');
 	const thinking = $derived(live && call.room ? fit.doingIn(call.room) : undefined);
 	const caption = $derived(call.draft || call.saying);
@@ -109,7 +115,7 @@
 
 <svelte:window bind:innerWidth={width} bind:innerHeight={height} />
 
-{#if room && face && !call.big}
+{#if on && room && face && !call.big}
 	<div class={['place', { held }]} style:translate="{place.current.x}px {place.current.y}px" style:rotate="{lean}deg">
 		<section
 			class={['mini', { speaking: call.speaking, ringing: call.room && call.phase === 'connecting', over: !call.room }]}
@@ -135,7 +141,7 @@
 					</span>
 					<span class="beat">
 						<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-						<span class="time">{#if live}<Clock since={call.since} />{:else if call.ended && !call.room}<span class="figures">{clock(call.ended.seconds)}</span>{/if}</span>
+						<span class="time">{#if live}<Clock since={call.since} />{:else if ended && !call.room}<span class="figures">{clock(ended.seconds)}</span>{/if}</span>
 					</span>
 				</button>
 				{#if call.room}

@@ -21,9 +21,13 @@
 
 	// La llamada, a pantalla completa: la cara de con quien se habla, lo que dice según lo dice, y los botones de un teléfono.
 	// Se puede hacer pequeña y seguir con otra cosa; al colgar, se queda un momento diciendo cuánto duró.
-	const room = $derived(fit.room(call.room ?? call.ended?.room));
+	const on = $derived(fit.room(call.room ?? call.ended?.room));
+	// Al irse se sigue viendo lo que era, hasta que se va del todo.
+	let [wasRoom, wasEnded]: [typeof on, typeof call.ended] = [undefined, undefined];
+	const room = $derived((wasRoom = on ?? wasRoom));
+	const ended = $derived((wasEnded = call.ended ?? wasEnded));
 	const bots = $derived((room?.bots ?? []).flatMap((id) => fit.bot(id) ?? []));
-	const shown = $derived(!!room && call.big);
+	const shown = $derived(!!on && call.big);
 	const live = $derived(!!call.room && call.phase === 'live');
 	const thinking = $derived(live && call.room ? fit.doingIn(call.room) : undefined);
 	/** Lo último que dijo un bot en esta llamada. */
@@ -97,7 +101,7 @@
 				{/each}
 			</div>
 			<h2>{titleOf(room)}</h2>
-			<p class="time">{#if live}<Clock since={call.since} />{:else if !call.room}{call.ended?.seconds ? clock(call.ended.seconds) : 'Sin contestar'}{:else}{bots.length > 1 ? 'Llamada de grupo' : bots[0]?.does}{/if}</p>
+			<p class="time">{#if live}<Clock since={call.since} />{:else if !call.room}{ended?.seconds ? clock(ended.seconds) : 'Sin contestar'}{:else}{bots.length > 1 ? 'Llamada de grupo' : bots[0]?.does}{/if}</p>
 			<p class="state" role="status">{telling}</p>
 			{#if offers}<p class="state">Te dejó {offers === 1 ? 'una propuesta' : `${offers} propuestas`} en el chat.</p>{/if}
 		</div>

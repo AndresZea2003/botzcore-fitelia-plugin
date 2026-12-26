@@ -7,6 +7,7 @@
 	import { fit } from '../fit/fit.svelte';
 	import { heart } from '../shell/heart.svelte';
 	import { goto } from '../shell/route.svelte';
+	import { inView } from './inview';
 	import { shell } from './shell.svelte';
 
 	// Un bot para el equipo, en dos pasos: en qué ayuda, y quién lo hace, uno nuevo o uno que ya se tenga en botzcore.
@@ -22,7 +23,8 @@
 	let busy = $state(false);
 	let trouble = $state('');
 	const chosen = $derived(fit.others.find((one) => one.id === had));
-	const taken = $derived(!had && heart.bots.some((one) => one.name.toLowerCase() === name.trim().toLowerCase()));
+	// Mientras se crea ya sale en la lista, y ese es él.
+	const taken = $derived(!busy && !had && heart.bots.some((one) => one.name.toLowerCase() === name.trim().toLowerCase()));
 	const ready = $derived(!busy && heart.link === 'open' && (!!chosen || (!!name.trim() && !taken)));
 	const another = () => (look = { ...defaultLook, shape: pick(shapes.filter((one) => one !== 'folder'), look.shape), tint: pick(tints.filter((one) => one !== 'mono'), look.tint) });
 	function choose(one: Trade) {
@@ -47,9 +49,7 @@
 			shell.hiring = undefined;
 			void goto(`/equipo?con=${id}`);
 		} catch (error) {
-			trouble = (error as Error).message;
-		} finally {
-			busy = false;
+			[busy, trouble] = [false, (error as Error).message];
 		}
 	}
 </script>
@@ -69,7 +69,7 @@
 			</div>
 			{#if fit.others.length}<TextField label="Quién" group><Select bind:value={had} options={[{ value: '', label: 'Uno nuevo' }, ...fit.others.map((one) => ({ value: one.id, label: one.name }))]} label="Quién" /></TextField>{/if}
 			{#if !chosen}<TextField label="Nombre" problem={taken ? 'Ya hay un bot con ese nombre.' : undefined}><input class="settings-input" bind:value={name} maxlength="40" autocomplete="off" spellcheck="false" aria-invalid={taken} /></TextField>{/if}
-			{#if trouble || heart.link !== 'open'}<p class="late" role="status">{trouble || (heart.link === 'reaching' ? 'Buscando tus bots en botzcore…' : 'botzcore no contesta ahora.')}</p>{/if}
+			{#if trouble || heart.link !== 'open'}<p class="late" role="status" {@attach (one) => void (trouble && inView(one))}>{trouble || (heart.link === 'reaching' ? 'Buscando tus bots en botzcore…' : 'botzcore no contesta ahora.')}</p>{/if}
 		</form>
 	{/if}
 	{#snippet ends()}

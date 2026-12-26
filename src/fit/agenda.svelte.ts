@@ -1,12 +1,13 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { untrack } from 'svelte';
 import { heart, words } from '../shell/heart.svelte.ts';
+import { pause } from '../shell/pause.ts';
 import { isJoined } from '../shell/people.ts';
 import { places } from '../shell/places.svelte.ts';
 import { fit } from './fit.svelte.ts';
 import { dueNow } from './jobs.ts';
 import { noteOf } from './note.ts';
-import { isNote, isOver, jobsOf, matched, nextAt, noted, plansOf, shown, type Entry, type View, type What } from './plans.ts';
+import { isNote, isOver, jobsOf, matched, nextAt, noted, passes, plansOf, shown, type Entry, type View, type What } from './plans.ts';
 import type { Job } from './types.ts';
 
 // Las tareas programadas son las de la agenda de botzcore: allí se guardan, se ven y se hacen a su hora, también con Fitelia cerrada. Aquí se
@@ -25,8 +26,6 @@ const refusal = (why: string): string =>
 	: why === 'elsewhere' ? 'botzcore no puede llevar tareas en el equipo que guarda tus datos ahora mismo. Inténtalo en un momento.'
 	: why === 'busy' ? 'El bot está ocupado con esto. Inténtalo en un momento.'
 	: words(why);
-/** Lo que pasa y se arregla solo: no dice que ese botzcore no la tenga. */
-const passing = ['away', 'offline', 'stale', 'busy', 'updating', 'broken', 'passless', 'moving', 'pending', 'unasked', 'preparing'];
 /** Esta pestaña, para que lo de antes no lo pasen dos a la vez. */
 const tab = crypto.randomUUID().slice(0, 8);
 
@@ -87,7 +86,7 @@ class Agenda {
 		this.#turns.set(bot, turn);
 		const got = await heart.agenda<View>(bot, change);
 		if ('refused' in got) {
-			if (change.kind === 'list' && !passing.includes(got.refused)) {
+			if (change.kind === 'list' && !passes(got.refused)) {
 				this.#views.delete(bot);
 				this.#without.add(bot);
 			}
@@ -170,7 +169,13 @@ class Agenda {
 				if (had?.entries) await this.#remove(had.bot, had.entries);
 				return;
 			}
-			await this.#put(bot, rest, had?.bot === bot ? this.#entries(had) : []);
+			try {
+				await this.#put(bot, rest, had?.bot === bot ? this.#entries(had) : []);
+			} catch (wrong) {
+				// La agenda dejó de estar justo ahora: la lleva Fitelia. La que ya estaba allí no, que se haría dos veces.
+				if (this.works(bot) !== false || had?.entries) throw wrong;
+				return fit.keepJob(what, had?.id);
+			}
 			if (!had) return;
 			if (!had.entries) fit.data.jobs = fit.data.jobs.filter((one) => one.id !== had.id);
 			else if (had.bot !== bot) await this.#remove(had.bot, had.entries);
@@ -273,7 +278,7 @@ class Agenda {
 		// Dos veces: la primera puede ser la de un guardado que ya iba en camino.
 		await fit.flush();
 		await fit.flush();
-		await new Promise((done) => setTimeout(done, 2500));
+		await pause(2500);
 		if (fit.unsaved || !(await fit.sync())) return;
 		for (const { id } of waiting()) {
 			const one = fit.job(id);

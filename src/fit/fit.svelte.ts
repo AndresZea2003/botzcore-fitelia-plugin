@@ -2,6 +2,7 @@ import { lookOf, mentionPartsOf, type Look, type Mood } from '@botzcore/ui';
 import { groupName, heart, type Attached, type Talk } from '../shell/heart.svelte.ts';
 import { kept } from '../shell/kept.svelte.ts';
 import { merge } from '../shell/merge.ts';
+import { after, pause } from '../shell/pause.ts';
 import { places } from '../shell/places.svelte.ts';
 import { careFor } from './care.ts';
 import { craftOf } from './crafts.ts';
@@ -47,7 +48,7 @@ class Fit {
 	}
 	#saved = '';
 	#stamp?: string;
-	#timer?: ReturnType<typeof setTimeout>;
+	#unwait?: () => void;
 	#busy?: Promise<void>;
 	#loading?: Promise<void>;
 	/** Trae lo guardado. Se puede volver a pedir mientras no se haya podido. */
@@ -95,18 +96,18 @@ class Fit {
 	save() {
 		const text = this.#text;
 		if (this.still || this.phase !== 'ready' || text === this.#saved) return;
-		clearTimeout(this.#timer);
-		this.#timer = setTimeout(() => void this.flush(), 1200);
+		this.#unwait?.();
+		this.#unwait = after(1200, () => void this.flush());
 	}
 	flush(): Promise<void> {
-		clearTimeout(this.#timer);
+		this.#unwait?.();
 		return (this.#busy ??= this.#flush().catch(() => this.#later('away')).finally(() => (this.#busy = undefined)));
 	}
 	#later(why: 'away' | 'full') {
 		if (this.still) return;
 		this.unsaved = why;
-		clearTimeout(this.#timer);
-		this.#timer = setTimeout(() => void this.flush(), 8000);
+		this.#unwait?.();
+		this.#unwait = after(8000, () => void this.flush());
 	}
 	async #flush() {
 		if (this.still || this.phase !== 'ready') return;
@@ -167,7 +168,7 @@ class Fit {
 	hold(): boolean {
 		if (!this.#leave()) return false;
 		this.still = true;
-		clearTimeout(this.#timer);
+		this.#unwait?.();
 		return true;
 	}
 
@@ -416,7 +417,7 @@ class Fit {
 	}
 	/** Espera a que un bot acabe de contestar en un chat. */
 	async #ends(id: string, room: string) {
-		for (let tries = 0; tries < 4800 && this.#waits(id, room); tries++) await new Promise((next) => setTimeout(next, 250));
+		for (let tries = 0; tries < 4800 && this.#waits(id, room); tries++) await pause(250);
 	}
 	/** Lo que se lleva escrito de lo que se está contestando. */
 	writingOf = (room: string) => {

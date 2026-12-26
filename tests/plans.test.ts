@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { noteOf } from '../src/fit/note.ts';
-import { isNote, jobsOf, matched, nextAt, noted, oftenSaid, plansOf, troubleOf, type Entry, type Plan, type View } from '../src/fit/plans.ts';
+import { isNote, jobsOf, matched, nextAt, noted, oftenSaid, passes, plansOf, troubleOf, type Entry, type Plan, type View } from '../src/fit/plans.ts';
 import { blank, type Data, type Me } from '../src/fit/types.ts';
 
 // Lunes 5 de enero de 2026, a las diez de la mañana.
@@ -97,4 +97,9 @@ test('la memoria se reconoce y cabe', () => {
 	const note = noted(noteOf(many, 'entreno', [], now), '2026-01-05');
 	expect(isNote(note)).toBe(true);
 	expect(note.length).toBeLessThanOrEqual(4000);
+});
+
+test('si botzcore no da su agenda a esta app, las tareas las lleva Fitelia; si solo está ocupado, se espera', () => {
+	for (const why of ['missing', 'elsewhere', 'denied']) expect(passes(why)).toBe(false);
+	for (const why of ['away', 'busy', 'updating']) expect(passes(why)).toBe(true);
 });

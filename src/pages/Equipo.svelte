@@ -36,6 +36,9 @@
 	const shown = $derived((last = open ?? last));
 	const missing = $derived(crafts.filter((one) => !fit.bots.some((bot) => bot.craft === one.value)));
 	const seen = $derived(open && fit.bots.find((one) => one.id === page.url.searchParams.get('ver') && open.bots.includes(one.id)));
+	/** Lo mismo con la pantalla: mientras se va, la de antes. */
+	let before: typeof seen;
+	const screen = $derived((before = seen ?? before));
 	const beside = $derived(width >= 760);
 	const see = (id?: string) => goto(`/equipo?con=${open?.id}${id ? `&ver=${id}` : ''}`);
 	/** La pantalla se expande desde la derecha mientras la lista se va por la izquierda. */
@@ -73,7 +76,7 @@
 						<li><a href={at(`/equipo?con=${room.id}`)} class={{ current: open?.id === room.id, unread: room.unread }} aria-current={open?.id === room.id ? 'true' : undefined}>
 							<Faces {room} size={52} />
 							<span class="what"><span class="top"><span class="name cut">{titleOf(room)}</span>{#if last}<time datetime={new Date(last.at).toISOString()}>{ago(last.at, Date.now()).replace('hace ', '')}</time>{/if}</span><span class="under"><span class="last cut">{bot && !bot.here ? 'Ya no está en botzcore' : now ? `${room.name ? `${fit.nameOf(now.bot)}: ` : ''}${now.words}…` : last ? `${(room.name || last.by === 'yo') && !last.call ? `${fit.nameOf(last.by)}: ` : ''}${lineOf(last)}` : (bot?.does ?? room.bots.map(fit.nameOf).join(', '))}</span>{#if room.unread}<span class="many figures">{room.unread}</span>{/if}</span></span>
-						</a>{#if now}<InkRim bot={now.bot} mood={now.mood} />{/if}</li>
+						</a>{#if now}<InkRim {now} />{/if}</li>
 					{/each}
 					{#each missing as one (one.value)}
 						<li><button type="button" class="hire" onclick={() => (shell.hiring = { craft: one.value })}><span class="ghost"><Avatar avatar={{ ...defaultLook, shape: one.face[0], tint: one.face[1] }} size={52} seed={7} still quiet /></span><span class="what"><span class="name">{one.label}</span><span class="last">{one.said}</span></span><Plus size={22} strokeWidth={2} /></button></li>
@@ -83,18 +86,18 @@
 			{/if}
 		</div>
 		{#if open}
-			<div class={['open', { narrow: seen && beside, alone: tight }]} inert={!!seen && !beside} transition:slide={phone}><Soon wait>{#key open.id}<RoomView room={shown ?? open} watching={!!seen} />{/key}</Soon></div>
+			<div class={['open', { narrow: seen && beside, alone: tight }]} inert={!!seen && !beside} transition:slide={phone}><Soon wait>{#key shown!.id}<RoomView room={shown!} watching={!!seen} />{/key}</Soon></div>
 			{#if seen}
 				<div class={['seen', { over: !beside }]} transition:expand><div class="whole">
 					<header>
 						{#if !beside}<Button size="small" look="bordered" icon={ChevronLeft} label="Chat" onclick={() => see()} />{/if}
-						<Face bot={seen.id} size={28} live />
-						{#if open.bots.length > 1}<Select value={seen.id} options={fit.bots.filter((one) => open.bots.includes(one.id)).map((one) => ({ value: one.id, label: `Pantalla de ${one.name}` }))} label="Qué pantalla se ve" onchange={see} />
-						{:else}<h2 class="part-title cut">Pantalla de {seen.name}</h2>{/if}
+						<Face bot={screen!.id} size={28} live />
+						{#if shown!.bots.length > 1}<Select value={screen!.id} options={fit.bots.filter((one) => shown!.bots.includes(one.id)).map((one) => ({ value: one.id, label: `Pantalla de ${one.name}` }))} label="Qué pantalla se ve" onchange={see} />
+						{:else}<h2 class="part-title cut">Pantalla de {screen!.name}</h2>{/if}
 						<span class="gap"></span>
 						{#if beside}<button type="button" class="tool" aria-label="Cerrar la pantalla" title="Cerrar la pantalla" onclick={() => see()}><X size={18} strokeWidth={1.75} /></button>{/if}
 					</header>
-					{#key `${open.id}/${seen.id}`}<Drive bot={seen} room={open.id} />{/key}
+					{#key `${shown!.id}/${screen!.id}`}<Drive bot={screen!} room={shown!.id} />{/key}
 				</div></div>
 			{/if}
 		{:else if !phone && !fit.bots.length}<div class="open nobody"><Avatar avatar={{ ...defaultLook, shape: 'orb', tint: 'ember' }} size={120} seed={3} watch playful quiet /><p class="part-title">Suma tu primer bot</p><p class="quiet">Hablas con él y te propone cambios. Tú decides cuáles.</p></div>{/if}

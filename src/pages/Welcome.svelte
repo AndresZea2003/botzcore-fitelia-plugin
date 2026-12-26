@@ -29,19 +29,25 @@
 	const ready = $derived([!!aim, !!place && !!level, true, true][step]);
 	const guide = $derived(crafts[Math.min(step, 3) % 3]);
 	const toggle = (day: number) => (me.days = me.days.includes(day) ? me.days.filter((one) => one !== day) : me.days.length < 6 ? [...me.days, day].sort((a, b) => a - b) : me.days);
+	let scroller = $state<HTMLElement>();
+	/** Cada paso se empieza a leer por arriba. */
+	function move(by: number) {
+		step += by;
+		scroller?.scrollTo({ top: 0 });
+	}
 	function next() {
 		if (!ready) return;
-		if (step < steps - 1) return void step++;
+		if (step < steps - 1) return move(1);
 		fit.begin({ ...($state.snapshot(me) as Me), aim: aim!, place: place!, level: level!, name: me.name.trim(), since: Date.now() }, me.gentle ? { food: false, weight: false } : ($state.snapshot(shows) as Shows));
 		if (kg && !me.gentle) fit.weigh(kg);
 	}
 </script>
 
-<div class="scroll">
+<div class="scroll" bind:this={scroller}>
 	<div class="welcome">
 		{#if !step && diaries.many}<div class="where"><PlaceMenu look="chip" />{#if diaries.here && shared(diaries.here)}<p class="quiet">{sharing(diaries.here)}</p>{/if}</div>{/if}
 		<header>
-			{#if step}<button type="button" class="tool" aria-label="Atrás" onclick={() => step--}><ChevronLeft size={24} strokeWidth={1.75} /></button>{/if}
+			{#if step}<button type="button" class="tool" aria-label="Atrás" onclick={() => move(-1)}><ChevronLeft size={24} strokeWidth={1.75} /></button>{/if}
 			<ol aria-label="Paso {step + 1} de {steps}">{#each titles.slice(0, steps) as one, at (one)}<li class={{ on: at <= step }}></li>{/each}</ol>
 		</header>
 		<div class="sun-top"><Ring many={steps} done={step + Number(ready)} size={136} label="Paso {step + 1} de {steps}"><Avatar avatar={{ ...defaultLook, shape: guide.face[0], tint: guide.face[1] }} size={80} seed={step + 3} mood={ready ? 'happy' : 'listening'} watch playful quiet /></Ring></div>
@@ -176,7 +182,8 @@
 	@media (width >= 48rem) {
 		.welcome {
 			justify-content: center;
-			padding-block: 1.5rem;
+			padding-top: calc(var(--under) + 1.5rem);
+			padding-bottom: 1.5rem;
 		}
 		section {
 			flex: none;

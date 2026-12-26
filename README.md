@@ -31,7 +31,8 @@ otro: se añade por su enlace, se enciende, y tiene su página en `/plugin/fitel
   uno por día, que aquí se juntan (`src/fit/plans.ts`). Lo que vigila, sigue una charla o le escribe a otro bot solo se ve en botzcore. Lo que
   contesta llega a su chat. Para hacerlas sin Fitelia, el bot tiene una memoria suya con lo imprescindible de su oficio, nunca el peso
   (`src/fit/note.ts`); se renueva sola y se quita cuando no queda nada programado. Donde botzcore no puede llevarlas, las hace Fitelia mientras
-  está abierta (`src/fit/jobs.ts`), y lo dice; en cuanto puede, pasan allí una sola vez.
+  está abierta (`src/fit/jobs.ts`), y lo dice; en cuanto puede, pasan allí una sola vez. Es lo que pasa hoy en toda app que no se abre desde
+  botzcore.com: su agenda contesta siempre `missing` (en el arnés, `sessionStorage.agenda = 'missing'`).
 - **Los datos.** Se guardan con `kit.kept`, en la máquina que tiene los de botzcore. El entreno a medias, en el navegador.
 - **Diarios.** Cada entorno de botzcore es un diario, con sus propios datos, bots y gente: para llevar aparte lo de otra persona. Se cambia y
   se crea desde su nombre, arriba, donde también se dice quién más lo ve (`src/ui/PlaceMenu.svelte`). Como en cuál se está es de todo el
@@ -66,7 +67,7 @@ bun run check                    # tipos, pruebas, compilación y plugin.json
 bun run pack                     # lo que se publica, en dist/
 ```
 
-botzcore manda `ui.js` entero cada vez que se abre, así que va comprimido dentro de sí mismo (`scripts/ligero.ts`): 1,3 MB en vez de 3,6. Con
+botzcore manda `ui.js` entero cada vez que se abre, así que va comprimido dentro de sí mismo (`scripts/ligero.ts`): 1,2 MB en vez de 3,6. Con
 `SUELTO=1 bun run build` sale sin comprimir, para depurar. Con `?datos=mucho` el arnés pone dos años de datos: es donde se nota si algo recorre
 el historial entero (`lately` en `src/fit/progress.ts` aparta los últimos dos meses).
 

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 //   …?entornos=varios | uno | nada                    propios, compartidos y ajenos (por defecto); solo el de siempre; o un botzcore que no los lleva
 // Cada entorno guarda aparte lo suyo, como en botzcore, y en cuál se está es de todas las pestañas. «Taller» no tiene Fitelia puesta, la máquina de «Finca» no
 // contesta, en «Casa de Ana» hay acceso completo y en «Equipo de Leo» no. /arnes/di?no=in hace que falle el cambio, y ?no= lo deja como estaba.
-// `sessionStorage.agenda`: sin | elsewhere | denied | falla | silencio | tarde, para cuando botzcore no puede llevar lo programado (arnes/pagina/motor.ts).
+// `sessionStorage.agenda`: sin | missing | elsewhere | denied | falla | silencio | tarde, para cuando botzcore no puede llevar lo programado (arnes/pagina/motor.ts).
 // `idioma` es el del motor (30: uno que no sabe volver a intentar), y `linea`, en la consola, corta y vuelve a abrir la línea, trae solo lo último, quita un
 // mensaje o escribe en el borrador desde «otro aparato».
 // En la consola, `sessionStorage.dicho` es lo que «dice» una nota de voz («nada»: no se oye), `roto` hace que los archivos no lleguen, y `hay` es la

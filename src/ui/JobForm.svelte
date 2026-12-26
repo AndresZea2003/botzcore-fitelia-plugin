@@ -10,6 +10,7 @@
 	import { nextAt, oftenSaid } from '../fit/plans';
 	import type { Craft } from '../fit/types';
 	import { given } from '../shell/given.svelte';
+	import { firstWrong, inView } from './inview';
 	import { shell } from './shell.svelte';
 
 	// Algo que un bot hará solo: qué, y a qué hora. Nuevo, o el que se cambia.
@@ -68,7 +69,8 @@
 	async function done(event: SubmitEvent) {
 		event.preventDefault();
 		tried = true;
-		if (wrong.task || wrong.when || !bot || busy) return;
+		if (wrong.task || wrong.when) return void firstWrong(event.currentTarget as Element);
+		if (!bot || busy) return;
 		const [asked, when, who] = [shell.job, first, bot];
 		[busy, trouble] = [true, ''];
 		try {
@@ -104,7 +106,7 @@
 			{/if}
 			{#if agenda.works(bot) !== false}<div class="line"><Switch bind:checked={notify}>Avisarme cuando esté</Switch></div>
 			{:else}<p class="quiet">El botzcore de {fit.nameOf(bot)} no puede llevarla: se hará solo con {given.name} abierta.</p>{/if}
-			{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
+			{#if trouble}<p class="trouble" role="alert" {@attach (one) => void inView(one)}>{trouble}</p>{/if}
 		</form>
 	{:else}<p class="quiet">Primero suma un bot a tu equipo.</p>{/if}
 	{#snippet ends()}

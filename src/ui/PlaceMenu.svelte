@@ -88,7 +88,7 @@
 
 <Modal open={making} title="Nuevo diario" said="Para llevar aparte lo de otra persona, o algo tuyo. Empieza vacío, con sus propios datos y bots." width="25rem" onclose={() => (making = false)} initialFocusEl={() => field ?? null}>
 	<form id="nuevo-diario-{look}" class="form" onsubmit={make} novalidate>
-		<TextField label="Nombre" problem={(tried && wrong) || trouble || undefined}><input class="settings-input" bind:this={field} bind:value={name} maxlength="60" autocomplete="off" aria-invalid={tried && !!wrong} /></TextField>
+		<TextField label="Nombre" problem={(tried && !busy && wrong) || trouble || undefined}><input class="settings-input" bind:this={field} bind:value={name} maxlength="60" autocomplete="off" aria-invalid={tried && !busy && !!wrong} /></TextField>
 		<p class="quiet">Solo lo ves tú, hasta que invites a alguien. En botzcore sale como un entorno.</p>
 	</form>
 	{#snippet ends()}<Button label="Cancelar" onclick={() => (making = false)} /><Button type="submit" form="nuevo-diario-{look}" look="primary" label={busy ? 'Creando…' : 'Crear diario'} {busy} />{/snippet}

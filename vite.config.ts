@@ -55,7 +55,6 @@ export default defineConfig({
 		outDir: 'built',
 		emptyOutDir: true,
 		lib: { entry: 'src/ui.ts', formats: ['es'], fileName: () => 'ui.js' },
-		// En modo librería Vite deja los espacios y saltos de línea, que aquí solo pesan.
-		rolldownOptions: { output: { codeSplitting: false, minify: !process.env.SUELTO } }
+		rolldownOptions: { output: { codeSplitting: false } }
 	}
 });

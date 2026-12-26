@@ -3,6 +3,12 @@ import { firstOf } from './jobs.ts';
 import { cut } from './pact.ts';
 import type { Job } from './types.ts';
 
+/**
+ * Si lo que contestó botzcore al pedirle las tareas de un bot se arregla solo. Lo demás dice que ahí no las puede llevar, y las lleva
+ * Fitelia: `missing` es lo que contesta siempre a una app que no se abre desde botzcore.com, aunque tenga agenda. Se le sigue preguntando.
+ */
+export const passes = (why: string): boolean => ['away', 'offline', 'stale', 'busy', 'updating', 'broken', 'passless', 'moving', 'pending', 'unasked', 'preparing'].includes(why);
+
 // Lo programado, entre como se cuenta aquí y como lo lleva la agenda de botzcore, que es quien lo guarda y lo hace a su hora. Allí, cada
 // semana es un solo día: «de lunes a viernes» son cinco trabajos iguales, que aquí se ven y se cambian como una sola tarea.
 

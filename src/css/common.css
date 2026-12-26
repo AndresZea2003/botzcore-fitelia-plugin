@@ -124,6 +124,11 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 1rem;
+
+	/* Al traer a la vista uno que está mal, que se lea también lo que se dice debajo. */
+	& .text-field {
+		scroll-margin-block: 2rem;
+	}
 }
 .actions {
 	display: flex;

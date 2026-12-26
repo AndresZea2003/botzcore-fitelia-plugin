@@ -63,7 +63,8 @@ function answer(said: string, bot: Bot, files: Attached[], bots: Bot[]): string 
 const pages = new Set<string>();
 
 // La agenda y la memoria de cada bot, con las reglas de botzcore (engine/src/bots/agenda.rs): versiones que caducan, trabajos con y sin
-// navegador, y una papelera que se lleva lo programado. `sessionStorage.agenda`: sin (un botzcore anterior), elsewhere o denied (no la da),
+// navegador, y una papelera que se lleva lo programado. `sessionStorage.agenda`: sin (un botzcore anterior), missing (la tiene, pero no se la
+// da a esta app: así contesta el de verdad fuera de botzcore.com), elsewhere o denied (no la da),
 // falla (acepta mirar pero no cambiar) silencio (lo hecho se calla) y tarde (el mensaje llega 3 s antes de que se anote). `ahora(id)`, en la consola, adelanta uno: le toca ya.
 const day = 86_400_000;
 const pending = (one: Trabajo) => ['active', 'paused', 'running'].includes(one.phase);
@@ -160,7 +161,7 @@ export class Engine {
 		(globalThis as any).pedido = [...((globalThis as any).pedido ?? []).slice(-200), { bot, ...change }];
 		await wait(60);
 		const why = sessionStorage.agenda;
-		if (why === 'elsewhere' || why === 'denied') return { refused: why };
+		if (why === 'missing' || why === 'elsewhere' || why === 'denied') return { refused: why };
 		if (why === 'falla' && change.kind !== 'list') return { refused: 'busy' };
 		const desktop = assigned().includes(bot);
 		let all = jobs();

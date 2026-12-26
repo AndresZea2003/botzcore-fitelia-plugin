@@ -7,7 +7,10 @@
 	// La tinta de un bot rodeando la fila del chat en que está: se ve de lejos, y de qué color, quién anda ahí y en qué. Leyendo,
 	// unas gotas gordas dan la vuelta despacio; pensando, el borde respira en el sitio; escribiendo, corre y salpica. Al acabar, se seca.
 	// Es un lienzo del tamaño de la fila: no mueve nada de la página, y solo existe mientras hay algo que contar.
-	let { bot, mood }: { bot: string; mood: Mood } = $props();
+	let { now }: { now?: { bot: string; mood: Mood } } = $props();
+	// Mientras se seca ya no hay nada que contar: vale lo último.
+	let last: typeof now;
+	const { bot, mood } = $derived((last = now ?? last)!);
 	const who = $derived(fit.bot(bot));
 	/** De cada estado: lo gruesa que va la tinta, lo que crecen las gotas, lo que corren (px/s) y cuánto salpica (por segundo). */
 	const ways: Partial<Record<Mood, [base: number, drop: number, speed: number, spray: number]>> = {

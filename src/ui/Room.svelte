@@ -46,6 +46,9 @@
 	const calling = $derived(call.room === room.id);
 	const lines = $derived(room.said);
 	const now = $derived(fit.doingIn(room.id));
+	/** Quién fue el último que hizo algo: al acabar, lo que lo cuenta aún se está quitando. */
+	let was: typeof now;
+	const doing = $derived((was = now ?? was));
 	const writing = $derived(fit.writingOf(room.id));
 	const trouble = $derived(fit.troubleOf(room.id));
 	const far = $derived(heart.link === 'away');
@@ -226,8 +229,8 @@
 				{:else}
 					<p class="day none">{room.name ? 'Contestan todos, o solo a quien nombres con @.' : `Dile hola a ${title}. Ya sabe cómo va tu plan.`}</p>
 				{/each}
-				{#if writing}<div class="run"><div class="line"><div class="bubble tail">{#if room.name && now}<p class="bot"><Face bot={now.bot} size={18} />{fit.nameOf(now.bot)}</p>{/if}<div class="words rich"><Markdown text={called(writing)} growing /></div></div></div></div>
-				{:else if now}<p class="day busy" role="status"><Face bot={now.bot} size={22} live />{room.name ? `${fit.nameOf(now.bot)}: ` : ''}{now.words}…</p>{/if}
+				{#if writing}<div class="run"><div class="line"><div class="bubble tail">{#if room.name && now}<p class="bot"><Face bot={doing!.bot} size={18} />{fit.nameOf(doing!.bot)}</p>{/if}<div class="words rich"><Markdown text={called(writing)} growing /></div></div></div></div>
+				{:else if now}<p class="day busy" role="status"><Face bot={doing!.bot} size={22} live />{room.name ? `${fit.nameOf(doing!.bot)}: ` : ''}{doing!.words}…</p>{/if}
 				{#if trouble && !now}<Notice tone="warn">{trouble}{#snippet actions()}{#if owing}<Button look="primary" size="small" label="Volver a intentar" onclick={() => void fit.again(room.id)} />{/if}<Button look="bordered" size="small" label="Abrir botzcore" onclick={home} />{/snippet}</Notice>
 				{:else if far}<Notice tone="warn">botzcore no contesta ahora, así que {title} no puede responder. Lo demás de {given.name} sigue funcionando.</Notice>
 				{:else if !now && able && !lines.at(-1)?.screen}<div class="quick">{#if about}<span class="chip about">{about.name}</span>{/if}{#each asks as one (one)}<button type="button" class="chip" onclick={() => void say(one)}>{one}</button>{/each}</div>{/if}

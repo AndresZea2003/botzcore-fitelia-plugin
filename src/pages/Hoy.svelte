@@ -52,10 +52,20 @@
 		// El sueño se anota de una vez: el primer toque pone lo que se quiere dormir, y se ajusta.
 		fit.mark(one.id, one.id === 'sueno' ? (n ? n + way * 0.5 : way > 0 ? one.goal : 0) : n + way);
 	};
+
+	/** Su cara se mueve al llegar, si se le acerca el dedo y mientras hace algo. Moverla siempre gasta la batería. */
+	let awake = $state(true);
+	let rest: ReturnType<typeof setTimeout> | undefined;
+	function greet() {
+		awake = true;
+		clearTimeout(rest);
+		rest = setTimeout(() => (awake = false), 6000);
+	}
+	$effect(() => (greet(), () => clearTimeout(rest)));
 </script>
 
 {#snippet face()}
-	{#if coach}<a class="bot" href={at(`/equipo?con=${coach.id}`)} aria-label="Hablar con {coach.name}"><Avatar avatar={coach.look} seed={seedOf(coach.id)} size={54} mood={doing?.mood ?? (fit.part === 1 ? 'happy' : 'idle')} watch quiet /></a>{/if}
+	{#if coach}<a class="bot" onpointerenter={greet} href={at(`/equipo?con=${coach.id}`)} aria-label="Hablar con {coach.name}"><Avatar avatar={coach.look} seed={seedOf(coach.id)} size={54} mood={doing?.mood ?? (fit.part === 1 ? 'happy' : 'idle')} watch quiet still={!doing && !awake} /></a>{/if}
 {/snippet}
 
 <div class="scroll"><div class="page">

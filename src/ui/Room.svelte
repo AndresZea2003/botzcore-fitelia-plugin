@@ -32,6 +32,7 @@
 	import Mentions from './Mentions.svelte';
 	import { near } from './near';
 	import Options, { type Option } from './Options.svelte';
+	import { paper } from './paper';
 	import Proposal from './Proposal.svelte';
 	import { called, simple, titleOf } from './rooms';
 	import { shell } from './shell.svelte';
@@ -194,7 +195,7 @@
 		</div>
 	</header>
 
-	<div class="wall">
+	<div class="wall" {@attach paper}>
 		<Options label={over ? 'Opciones del mensaje' : 'Opciones del chat'} groups={over ? lineOptions : options} onact={(value) => (over ? online(value, over) : onact(value))}>
 			{#snippet area(props)}
 		<div {...props} class="thread" bind:this={thread} oncontextmenucapture={point} onpointerdowncapture={point}>

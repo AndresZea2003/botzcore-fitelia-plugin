@@ -14,6 +14,7 @@
 	import Drive from '../ui/Drive.svelte';
 	import Face from '../ui/Face.svelte';
 	import Faces from '../ui/Faces.svelte';
+	import { glide } from '../ui/glide.svelte';
 	import InkRim from '../ui/InkRim.svelte';
 	import Jobs from '../ui/Jobs.svelte';
 	import RoomView from '../ui/Room.svelte';
@@ -41,19 +42,25 @@
 	const screen = $derived((before = seen ?? before));
 	const beside = $derived(width >= 760);
 	const see = (id?: string) => goto(`/equipo?con=${open?.id}${id ? `&ver=${id}` : ''}`);
-	/** La pantalla se expande desde la derecha mientras la lista se va por la izquierda. */
-	const expand = (_: Element) => ({
-		...eased(420),
-		css: beside ? (t: number) => `width: calc(${t} * (100% - var(--chat)))` : (_: number, u: number) => `transform: translateX(${u * 100}%)`
-	});
+	/** La pantalla llega desde la derecha, mientras la lista y el chat se van a la izquierda (glide). Nada cambia de tamaño por el camino. */
+	const expand = (_: Element) => ({ ...eased(320), css: (_: number, u: number) => `transform: translateX(${u * 100}%)` });
+	const split = $derived(!!seen && beside);
+	let frame = $state<HTMLElement>();
+	/** Lo ancha que es la lista, sabido de antes: preguntarlo al abrir obligaría a colocar la página en ese momento. */
+	let listed = $state(0);
+	glide(
+		() => split,
+		() => (phone ? [] : [frame?.querySelector(':scope > .list'), frame?.querySelector(':scope > .open')]),
+		() => listed
+	);
 
 	let view = $state<'chats' | 'llamadas' | 'tareas'>('chats');
 	const calls = $derived(fit.rooms.flatMap((room) => room.said.filter((one) => one.call).map((one) => ({ room, one }))).sort((a, b) => b.one.at - a.one.at).slice(0, 30));
 </script>
 
 <div class="inbox" bind:clientWidth={width}>
-	<div class="sheet window">
-		<div class={['list', { folded: seen && beside, away: tight && !!open }]} inert={!!seen || (phone && !!open)}>
+	<div class={['sheet window', { split }]} bind:this={frame}>
+		<div class={['list', { folded: split, away: tight && !!open }]} inert={!!seen || (phone && !!open)} bind:offsetWidth={listed}>
 			<header class="head team"><h1 class="page-title">Equipo</h1></header>
 			{#if fit.bots.length}<div class="views"><Solo><Segments bind:value={view} options={[{ value: 'chats', label: 'Chats' }, { value: 'llamadas', label: 'Llamadas' }, { value: 'tareas', label: 'Tareas' }]} label="Qué se ve" /></Solo></div>{/if}
 			{#if view === 'tareas' && fit.bots.length}<div class="tasks"><Jobs /></div>
@@ -86,9 +93,9 @@
 			{/if}
 		</div>
 		{#if open}
-			<div class={['open', { narrow: seen && beside, alone: tight }]} inert={!!seen && !beside} transition:slide={phone}><Soon wait>{#key shown!.id}<RoomView room={shown!} watching={!!seen} />{/key}</Soon></div>
+			<div class={['open', { narrow: split, alone: tight }]} inert={!!seen && !beside} transition:slide={phone}><Soon wait>{#key shown!.id}<RoomView room={shown!} watching={!!seen} />{/key}</Soon></div>
 			{#if seen}
-				<div class={['seen', { over: !beside }]} transition:expand><div class="whole">
+				<div class={['seen', { over: !beside }]} data-wall={beside ? '' : undefined} transition:expand><div class="whole">
 					<header>
 						{#if !beside}<Button size="small" look="bordered" icon={ChevronLeft} label="Chat" onclick={() => see()} />{/if}
 						<Face bot={screen!.id} size={28} live />
@@ -182,45 +189,60 @@
 	/* El chat, estrecho a la izquierda, y la pantalla con todo lo demás. */
 	.window {
 		--chat: clamp(20rem, 34%, 27rem);
+		/** Lo que mide la cabecera de un chat (chat.css). */
+		--head: 3.75rem;
 		position: relative;
+
+		/* Mientras la pantalla llega, lo que aún no ha cubierto se ve como el fondo del chat, que ya está en su ancho. */
+		&.split {
+			background: linear-gradient(to right, transparent var(--chat), var(--wall) var(--chat)) 0 var(--head) no-repeat, linear-gradient(var(--surface), var(--surface));
+		}
 	}
 	.open {
 		container-type: inline-size;
+
+		&.narrow {
+			flex: none;
+			width: var(--chat);
+		}
 	}
-	/* La lista se va entera por la izquierda, sin encogerse, y a la vez que llega la pantalla. */
+	/* La lista se va entera por la izquierda, sin encogerse, y a la vez que llega la pantalla. Se la ve hasta que ha salido. */
 	.list {
-		transition:
-			margin 420ms cubic-bezier(0.33, 1, 0.68, 1),
-			visibility 420ms;
+		/* Lo suyo no sale de ella: en el teléfono está detrás del chat, y sus pestañas asomarían mientras vuela un bot. */
+		isolation: isolate;
 
 		&.folded {
 			margin-left: calc(-1 * clamp(18rem, 36%, 24rem));
-			visibility: hidden;
+			/* Recortada, y no `visibility`: eso lo heredan las caras de todos los bots, y habría que volver a calcularlas al acabar. */
+			clip-path: inset(0 0 0 100%);
+			animation: gone 320ms step-end;
 		}
 	}
-	/* Lo de dentro tiene desde el principio su ancho de llegada: se descubre, y no se recoloca a cada paso. */
+	@keyframes gone {
+		from {
+			clip-path: none;
+		}
+	}
+	/* Fuera de la fila, con su tamaño de siempre: al irse, el chat ya ocupa su sitio por debajo. */
 	.seen {
-		flex: none;
+		position: absolute;
+		inset: 0 0 0 auto;
+		z-index: 2;
 		width: calc(100% - var(--chat));
 		overflow: hidden;
+		background: linear-gradient(var(--surface), var(--surface)) var(--color-page);
 
 		&.over {
-			position: absolute;
-			inset: 0;
-			z-index: 2;
 			width: 100%;
-			background: linear-gradient(var(--surface), var(--surface)) var(--color-page);
 		}
 	}
 	.whole {
 		display: flex;
 		flex-direction: column;
-		width: calc(100cqi - clamp(20rem, 34cqi, 27rem));
 		height: 100%;
 		border-left: 1px solid var(--color-line);
 
 		.over & {
-			width: 100%;
 			border-left: 0;
 		}
 		& > header {
@@ -236,8 +258,8 @@
 		flex: 1;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.list {
-			transition: none;
+		.list.folded {
+			animation: none;
 		}
 	}
 	@media (width >= 48rem) {

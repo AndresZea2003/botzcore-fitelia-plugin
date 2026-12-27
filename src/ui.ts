@@ -70,11 +70,12 @@ const parts: Parts = {
 			const aside = document.createElement('div');
 			aside.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
 			aside.inert = true;
+			// Puesto desde ya: al pasar por un sitio recién hecho, el navegador vuelve a empezar todas las animaciones, y los bots parpadean.
+			document.body.append(aside);
 			stage = { ...made, aside, app: mount(App, { target: made.target, props: { host: made.host } }) };
 		}
 		const here = stage;
 		return () => {
-			document.body.append(here.aside);
 			move(here.host, here.aside);
 			here.leaving = setTimeout(() => {
 				stage = undefined;
